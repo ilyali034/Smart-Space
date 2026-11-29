@@ -120,9 +120,9 @@ The API has no login endpoint. Tokens are created with a script; the raw token i
 hash is stored.
 
 ```bash
-python scripts/create_token.py --name admin   --role admin
-python scripts/create_token.py --name user    --role user
-python scripts/create_token.py --name gateway --role gateway
+smart-space-token --name admin   --role admin      # (same as: python scripts/create_token.py ...)
+smart-space-token --name user    --role user
+smart-space-token --name gateway --role gateway
 # optional: --days 90 for an expiring token
 ```
 
@@ -203,7 +203,12 @@ Base path: `/api/v1`. Authentication: `Authorization: Bearer <token>`. Errors ar
 
 | Method | Path | Permission | Purpose |
 |---|---|---|---|
-| GET | `/health` | none | Liveness and database check |
+| GET | `/health` | none | Liveness (process is up; never touches the database) |
+| GET | `/ready` | none | Readiness (database answers) |
+| GET | `/features` | none | Which optional modules are on (`{"assistant": bool}`) |
+| GET | `/commands` | `command:read` | List commands (`status`, `device` slug, `limit`, `offset`) |
+| GET | `/audit` | `audit:read` (admin) | Audit log (`action`, `target`, `limit`, `offset`) |
+| POST | `/assistant/respond` | `command:create` | Only when `ASSISTANT_ENABLED=true`: natural-language request, `{"text", "session_id"}` |
 | POST | `/devices` | `device:write` | Register a device (`slug`, `name`, `type`, `capabilities`) |
 | GET | `/devices` | `device:read` | List devices (`room_id`, `type`, `availability`, `limit`, `offset`) |
 | GET | `/devices/{device_id}` | `device:read` | Get one device |
@@ -340,14 +345,63 @@ crash detection through the Last Will. Without a broker or database these tests 
 - The gateway ignores messages whose payload `device_id` differs from the topic, and devices unknown to the backend.
 - Token lookup hits the database on every request (add a short TTL cache if it becomes a bottleneck).
 
+## Production deployment (one server, Docker Compose)
+
+```bash
+git clone <repo> && cd <repo>
+./deploy/bootstrap.sh
+```
+
+`bootstrap.sh` creates `.env` with random secrets, builds the image, starts PostgreSQL, an **authenticated** Mosquitto
+(per-role ACLs: the backend can only publish commands, the gateway only read device topics, devices only publish
+status/telemetry/ack), applies migrations, starts the backend behind Caddy (automatic HTTPS), creates the gateway token
+and prints a one-time admin token. Re-running it is safe.
+
+| Item | How |
+|---|---|
+| Public host name / HTTPS | `DOMAIN=home.example.com` in `.env` (ports 80/443 must reach the server) |
+| Real devices on the LAN | `MQTT_BIND=<server LAN IP>`; for remote devices put `server.crt`, `server.key`, `ca.crt` in `deploy/mosquitto/certs/` (enables TLS on 8883) |
+| Update | `git pull && docker compose -f docker-compose.prod.yml up -d --build` (migrations run automatically) |
+| Logs | JSON on stdout (`LOG_JSON=true`), every request has an `x-request-id` |
+| Backup | `docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U smartspace smartspace > backup.sql`; also keep `.env` |
+| Demo devices | `MQTT_SIM_CONTROL=true`, `docker compose -f docker-compose.prod.yml --profile sim up -d` (needs `SIM_API_TOKEN`) |
+
+In production (`APP_ENV=production`) `/docs` is hidden and the backend refuses to start with placeholder passwords.
+Run **one** backend replica: the background sweeps are safe against concurrent runs, but the assistant keeps
+conversation history in memory.
+
+### Background maintenance
+
+The backend runs a sweep every `MAINTENANCE_INTERVAL` seconds: unconfirmed commands become `expired`, commands without
+a device acknowledgement after `ACK_TIMEOUT_SECONDS` become `timed_out`, and commands stuck in `approved` (crash between
+approval and publish) are re-published.
+
+## Optional AI assistant
+
+Off by default. `ASSISTANT_ENABLED=true` adds `POST /api/v1/assistant/respond`; `GET /api/v1/features` tells clients
+whether it is on. The model runs in [Ollama](https://ollama.com) (any model with tool support, default `qwen2.5:7b`).
+
+- Docker: `COMPOSE_PROFILES=gateway,assistant` in `.env`, `ASSISTANT_ENABLED=true`, then
+  `docker compose -f docker-compose.prod.yml exec ollama ollama pull qwen2.5:7b`. GPU: add a `deploy.resources` device
+  reservation to the `ollama` service, or point `OLLAMA_URL` at an Ollama running on another machine.
+- If Ollama is down or the model is missing the backend still starts; the endpoint answers `503` with the reason.
+- **Safety:** the assistant acts as the calling user and goes through the Safety Engine with source `ai`. It can
+  never confirm a risky command: the response lists `pending_confirmation` ids and a human confirms through
+  `POST /commands/{id}/confirm`.
+- Voice (PC or device with a microphone): `pip install ".[voice]"`, download a Vosk model, then
+  `VOICE_API_TOKEN=... VOSK_MODEL=... python -m assistant_voice`. Wake word, one phrase, spoken answer.
+- Web search for the assistant (`modules/assistant/search`) is a library only (`pip install ".[search]"`, needs Node for
+  the Brave MCP server); it is not exposed as a model tool.
+
 ## Known gaps
 
 - No `room` module: `device.room_id` is a plain UUID without a foreign key.
 - No real-time push (SSE or WebSocket); clients poll.
-- No endpoint to list commands or to read the audit log yet, so a command-history view needs one.
 - The gateway handles messages sequentially; if the backend is unreachable, a message is dropped after three retries.
 - No telemetry history (only the current state is stored).
-- No automations and no AI assistant integration yet.
+- No automations.
+- All devices share one MQTT password (per-device credentials are the next hardening step).
+- The desktop client is still a foundation: navigation and settings work, the other pages are placeholders.
 
 ## Documentation index
 

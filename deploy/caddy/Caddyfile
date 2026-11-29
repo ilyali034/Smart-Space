@@ -1,0 +1,10 @@
+# Automatic HTTPS (Let's Encrypt). Set DOMAIN in .env to a name that points at this server.
+# For a LAN-only install use DOMAIN=localhost (Caddy issues an internal certificate).
+{$DOMAIN:localhost} {
+	encode gzip
+	reverse_proxy backend:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

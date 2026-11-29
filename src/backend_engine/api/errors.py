@@ -1,8 +1,10 @@
+import logging
 from collections.abc import Awaitable, Callable
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from backend_engine.modules.assistant.types import OllamaError, OllamaErrorKind
 from backend_engine.modules.commands.entity import InvalidStatusTransition
 from backend_engine.modules.commands.exceptions import (
     CommandConflict,
@@ -15,6 +17,8 @@ from backend_engine.modules.devices.exceptions import (
     DeviceNotFound,
 )
 from backend_engine.shared.auth.principal import Forbidden, Unauthenticated
+
+log = logging.getLogger(__name__)
 
 _STATUS: dict[type[Exception], int] = {
     DeviceNotFound: 404,
@@ -36,6 +40,26 @@ def _make_handler(status: int) -> Callable[[Request, Exception], Awaitable[JSONR
     return handler
 
 
+_OLLAMA_STATUS = {
+    OllamaErrorKind.TIMEOUT: 504,
+    OllamaErrorKind.UNREACHABLE: 503,
+    OllamaErrorKind.MODEL_NOT_FOUND: 503,
+    OllamaErrorKind.NO_TOOLS_SUPPORT: 503,
+}
+
+
+async def _ollama_handler(_: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, OllamaError)
+    return JSONResponse({"detail": exc.message}, status_code=_OLLAMA_STATUS.get(exc.kind, 502))
+
+
+async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
+    log.exception("unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse({"detail": "internal server error"}, status_code=500)
+
+
 def register_error_handlers(app: FastAPI) -> None:
     for exc_type, status in _STATUS.items():
         app.add_exception_handler(exc_type, _make_handler(status))
+    app.add_exception_handler(OllamaError, _ollama_handler)
+    app.add_exception_handler(Exception, _unhandled)

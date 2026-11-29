@@ -1,8 +1,9 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from backend_engine.modules.commands.dto import AckCommandDto, CommandDto, SubmitCommandDto
+from backend_engine.modules.commands.entity import CommandStatus
 from backend_engine.modules.commands.service import CommandService
 from backend_engine.shared.auth.deps import get_principal
 from backend_engine.shared.auth.principal import Principal
@@ -11,7 +12,8 @@ router = APIRouter(tags=["commands"])
 
 
 def get_command_service(request: Request) -> CommandService:
-    return request.app.state.command_service
+    service: CommandService = request.app.state.command_service
+    return service
 
 
 @router.post("/devices/{slug}/command", response_model=CommandDto, status_code=201)
@@ -22,6 +24,18 @@ async def submit_command(
     service: CommandService = Depends(get_command_service),
 ) -> CommandDto:
     return await service.submit(actor, slug, dto)
+
+
+@router.get("/commands", response_model=list[CommandDto])
+async def list_commands(
+    status: CommandStatus | None = None,
+    device: str | None = Query(None, description="device slug"),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    actor: Principal = Depends(get_principal),
+    service: CommandService = Depends(get_command_service),
+) -> list[CommandDto]:
+    return await service.list_commands(actor, status=status, device_slug=device, limit=limit, offset=offset)
 
 
 @router.get("/commands/{command_id}", response_model=CommandDto)

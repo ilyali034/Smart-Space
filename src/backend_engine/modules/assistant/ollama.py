@@ -1,6 +1,10 @@
-import ollama, httpx, json
+import json
+from collections.abc import Callable
+from typing import Any
 
-from .config import * 
+import httpx
+
+from backend_engine.modules.assistant.types import ChatMessage, OllamaError, OllamaErrorKind, ToolCall
 
 def _parse_arguments(raw: Any) -> tuple[dict[str, Any], str | None]:
     if isinstance(raw, dict):

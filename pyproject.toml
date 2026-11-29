@@ -10,14 +10,20 @@ dependencies = [
   "pydantic>=2.6",
   "alembic>=1.13",
   "aiomqtt>=2.3,<3",
+  "httpx>=0.27",
 ]
 
 [project.optional-dependencies]
+voice = ["vosk", "sounddevice", "pyttsx3"]  # microphone + speech, for the PC/device running assistant_voice
+search = ["mcp"]  # optional web search tool for the assistant
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.27", "import-linter>=2.0", "mypy>=1.10"]
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
+
+[project.scripts]
+smart-space-token = "backend_engine.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -27,7 +33,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 asyncio_default_test_loop_scope = "function"
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 
 [tool.importlinter]
 root_package = "backend_engine"
@@ -49,3 +55,7 @@ python_version = "3.11"
 strict = true
 plugins = ["pydantic.mypy"]
 mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["vosk", "sounddevice", "pyttsx3", "mcp", "mcp.*"]
+ignore_missing_imports = true

@@ -138,6 +138,26 @@ class CommandService:
                 raise CommandNotFound(command_id)
             return CommandDto.model_validate(entity)
 
+    async def list_commands(
+        self,
+        actor: Principal,
+        *,
+        status: CommandStatus | None = None,
+        device_slug: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[CommandDto]:
+        require(actor, Permission.COMMAND_READ)
+        async with self._uow() as uow:
+            device_id: UUID | None = None
+            if device_slug is not None:
+                device = await uow.session.scalar(select(DeviceEntity).where(DeviceEntity.slug == device_slug))
+                if device is None:
+                    return []
+                device_id = device.id
+            rows = await uow.commands.list_commands(status=status, device_id=device_id, limit=limit, offset=offset)
+            return [CommandDto.model_validate(r) for r in rows]
+
     async def confirm(self, actor: Principal, command_id: UUID) -> CommandDto:
         require(actor, Permission.COMMAND_CONFIRM)
         if actor.role not in {Role.ADMIN, Role.USER}:
@@ -249,10 +269,12 @@ class CommandService:
                 timed_out_count += 1
         return timed_out_count
 
-    async def redeliver_approved(self) -> int:
+    async def redeliver_approved(self, min_age_seconds: float = 0.0) -> int:
+        """Re-publish commands stuck in `approved` (e.g. the process died between approve and publish)."""
         delivered = 0
+        cutoff = datetime.now(timezone.utc) - timedelta(seconds=min_age_seconds) if min_age_seconds else None
         async with self._uow() as uow:
-            approved = await uow.commands.approved()
+            approved = await uow.commands.approved(older_than=cutoff)
         for entity in approved:
             await self._dispatch(entity)
             delivered += 1

@@ -140,7 +140,7 @@ class VoiceRecognizer:
             while True:
                 data = await self._queue.get()
                 if rec.AcceptWaveform(data):
-                    text = json.loads(rec.Result()).get("text", "").strip()
+                    text = str(json.loads(rec.Result()).get("text", "")).strip()
                     if text:
                         return text
                 else:
@@ -152,6 +152,6 @@ class VoiceRecognizer:
 
         async with self._listening():
             try:
-                return await asyncio.wait_for(listen(), timeout)
+                return str(await asyncio.wait_for(listen(), timeout))
             except asyncio.TimeoutError:
                 return last_partial

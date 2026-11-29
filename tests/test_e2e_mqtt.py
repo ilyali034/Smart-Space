@@ -146,11 +146,16 @@ async def stack(db: async_sessionmaker[AsyncSession]) -> AsyncIterator[Stack]:
 
 
 async def test_devices_come_online_and_sensors_report_state(stack: Stack) -> None:
-    d = await stack.wait_device("living_temp")
-    assert d["availability"] == "online" and d["last_seen_at"] is not None
+    d = await stack.wait_device("living_temp", availability="online")
+    assert d["availability"] == "online"
+    await eventually(lambda: _seen(stack, "living_temp"), what="last_seen_at set")
     await eventually(lambda: _has(stack, "living_temp", "temperature"), what="temperature in state")
     lamp = await stack.wait_device("living_lamp", power=False, brightness=100)
     assert lamp["state"] == {"power": False, "brightness": 100}
+
+
+async def _seen(stack: Stack, slug: str) -> bool:
+    return (await stack.device(slug))["last_seen_at"] is not None
 
 
 async def _has(stack: Stack, slug: str, key: str) -> bool:

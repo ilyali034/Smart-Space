@@ -1,12 +1,10 @@
 import asyncio
 import json
 import logging
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
-
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
 
 log = logging.getLogger(__name__)
 
@@ -37,16 +35,22 @@ class WebSearchEngine:
         self._command = command or ["npx", "-y", "@modelcontextprotocol/server-brave-search"]
         self._env = env or {}
         self._timeout = timeout
-        self._session: ClientSession | None = None
+        self._session: Any = None
         self._read_stream: Any = None
         self._write_stream: Any = None
         self._stdio_context: Any = None
 
     @asynccontextmanager
-    async def _connect(self):
+    async def _connect(self) -> AsyncIterator[Any]:
         if self._session is not None:
             yield self._session
             return
+
+        try:  # optional dependency: pip install "smart-space-backend[search]"
+            from mcp import ClientSession, StdioServerParameters
+            from mcp.client.stdio import stdio_client
+        except ImportError as exc:
+            raise RuntimeError("web search needs the 'mcp' package: pip install '.[search]'") from exc
 
         params = StdioServerParameters(
             command=self._command[0],

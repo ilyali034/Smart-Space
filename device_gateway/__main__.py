@@ -2,6 +2,8 @@
 
 import asyncio
 import logging
+import signal
+import ssl
 
 import aiomqtt
 import httpx
@@ -23,6 +25,7 @@ async def serve(handler: GatewayHandler, cfg: GatewayConfig, *, identifier: str 
                 port=cfg.mqtt_port,
                 username=cfg.mqtt_username,
                 password=cfg.mqtt_password,
+                tls_context=ssl.create_default_context() if cfg.mqtt_tls else None,
                 keepalive=cfg.mqtt_keepalive,
                 identifier=identifier,
             ) as client:
@@ -50,10 +53,25 @@ async def run(cfg: GatewayConfig) -> None:
         await serve(handler, cfg)
 
 
+async def _main(cfg: GatewayConfig) -> None:
+    """Run until SIGTERM/SIGINT (docker stop) and shut down cleanly."""
+    task = asyncio.create_task(run(cfg))
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            loop.add_signal_handler(sig, task.cancel)
+        except NotImplementedError:  # Windows
+            pass
+    try:
+        await task
+    except asyncio.CancelledError:
+        log.info("stopped")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
-        asyncio.run(run(GatewayConfig.from_env()))
+        asyncio.run(_main(GatewayConfig.from_env()))
     except KeyboardInterrupt:
         log.info("stopped")
 

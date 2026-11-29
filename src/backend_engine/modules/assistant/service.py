@@ -1,17 +1,23 @@
 import asyncio
 import json
 import logging
+import time
+from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from typing import Any, Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 
-from backend_engine.modules.assistant.config import EngineConfig, ChatMessage, OllamaError, OllamaErrorKind, ToolCall
+from backend_engine.modules.assistant.config import EngineConfig
+from backend_engine.modules.assistant.types import ChatMessage
 from backend_engine.modules.assistant.dto import AssistantRequestDto, AssistantResponseDto, CommandExecutionDto
 from backend_engine.modules.assistant.ollama import OllamaClient
+from backend_engine.modules.commands.dto import SubmitCommandDto
+from backend_engine.modules.commands.service import CommandService
+from backend_engine.modules.devices.exceptions import DeviceDisabled, DeviceNotFound
 from backend_engine.modules.devices.service import DeviceService
+from backend_engine.modules.safety.types import CommandSource
 from backend_engine.shared.auth.principal import Permission, Principal, require
 
 log = logging.getLogger(__name__)
@@ -28,49 +34,47 @@ class ChatBackend(Protocol):
     ) -> ChatMessage: ...
 
 
+_FINAL_STATUSES = frozenset({"acknowledged", "failed", "timed_out", "rejected", "cancelled", "expired"})
+_ACCEPTED_STATUSES = frozenset({"approved", "dispatched", "acknowledged", "awaiting_confirmation"})
+_POLL_INTERVAL = 0.25
+
+
 class SmartSpaceClient:
-    def __init__(self, device_service: DeviceService, actor: Principal) -> None:
-        self._device_service = device_service
+    """What the model may do, always as the calling user and through the Safety Engine."""
+
+    def __init__(self, device_service: DeviceService, command_service: CommandService, actor: Principal) -> None:
+        self._devices = device_service
+        self._commands = command_service
         self._actor = actor
 
     async def list_devices(self, limit: int = _MAX_DEVICES_IN_PROMPT) -> list[dict[str, Any]]:
-        return await self._device_service.list_devices(self._actor, limit=limit)
+        devices = await self._devices.list_devices(self._actor, limit=limit)
+        return [d.model_dump(mode="json") for d in devices]
 
     async def execute_command(
-        self,
-        slug: str,
-        command_id: str,
-        action: str,
-        parameters: dict[str, Any],
-        *,
-        source: str = "assistant",
+        self, slug: str, action: str, parameters: dict[str, Any], *, ack_wait: float
     ) -> dict[str, Any]:
-        from backend_engine.modules.commands.dto import SubmitCommandDto, CommandSource
-        from backend_engine.modules.commands.service import CommandService
-
         dto = SubmitCommandDto(
-            command_id=UUID(command_id),
+            command_id=uuid4(),  # never trust a model-provided id
             action=action,
             parameters=parameters,
-            source=CommandSource(source),
+            source=CommandSource.AI,  # AI commands can never self-confirm risky actions
         )
-        result = await CommandService.submit(self._actor, slug, dto)
+        cmd = await self._commands.submit(self._actor, slug, dto)
+        deadline = time.monotonic() + ack_wait
+        while cmd.status.value in ("approved", "dispatched") and time.monotonic() < deadline:
+            await asyncio.sleep(_POLL_INTERVAL)
+            cmd = await self._commands.get(self._actor, cmd.command_id)
+        status = cmd.status.value
         return {
-            "ok": result.status in ("approved", "dispatched", "acknowledged", "awaiting_confirmation"),
-            "status": result.status,
-            "reasons": result.decision_reasons,
-            "command_id": str(result.command_id),
-        }
-
-    async def confirm_command(self, command_id: str, confirm: bool) -> dict[str, Any]:
-        from backend_engine.modules.commands.service import CommandService
-
-        result = await CommandService.confirm(self._actor, UUID(command_id)) if confirm else await CommandService.reject(self._actor, UUID(command_id))
-        return {
-            "ok": result.status in ("approved", "dispatched", "acknowledged"),
-            "status": result.status,
-            "reasons": result.decision_reasons,
-            "command_id": str(result.command_id),
+            "ok": status in _ACCEPTED_STATUSES,
+            "executed": status == "acknowledged",
+            "status": status,
+            "reasons": list(cmd.decision_reasons),
+            "command_id": str(cmd.command_id),
+            "slug": slug,
+            "action": action,
+            "parameters": parameters,
         }
 
 
@@ -84,6 +88,7 @@ class ToolExecutor:
 
     def new_turn(self) -> None:
         self._turn_commands = 0
+        self._commands = []
 
     @property
     def commands(self) -> list[dict[str, Any]]:
@@ -92,62 +97,37 @@ class ToolExecutor:
     async def execute(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if name == "execute_command":
             return await self._execute_command(arguments)
-        if name == "confirm_command":
-            return await self._confirm_command(arguments)
         return {"ok": False, "error": {"code": "unknown_tool", "message": f"Unknown tool: {name}"}}
 
     async def _execute_command(self, args: dict[str, Any]) -> dict[str, Any]:
+        slug, action, parameters = args.get("slug"), args.get("action"), args.get("parameters") or {}
+        if not isinstance(slug, str) or not isinstance(action, str) or not isinstance(parameters, dict):
+            return {"ok": False, "error": {"code": "invalid_arguments", "message": "slug and action must be strings, parameters an object"}}
         if self._turn_commands >= self._max_commands:
             return {"ok": False, "error": {"code": "too_many_commands", "message": "Command limit reached for this turn"}}
         self._turn_commands += 1
-
-        slug = args.get("slug")
-        action = args.get("action")
-        parameters = args.get("parameters", {})
-        command_id = args.get("command_id") or __import__("uuid").uuid4().hex
-
-        result = await self._api.execute_command(slug, command_id, action, parameters)
-        self._commands.append(result)
-        return result
-
-    async def _confirm_command(self, args: dict[str, Any]) -> dict[str, Any]:
-        command_id = args.get("command_id")
-        confirm = args.get("confirm", True)
-        result = await self._api.confirm_command(command_id, confirm)
+        try:
+            result = await self._api.execute_command(slug, action, parameters, ack_wait=self._ack_wait)
+        except (DeviceNotFound, DeviceDisabled, ValueError) as exc:
+            result = {"ok": False, "status": "error", "slug": slug, "action": action, "parameters": parameters, "error": str(exc)}
         self._commands.append(result)
         return result
 
 
-TOOLS = [
+TOOLS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
             "name": "execute_command",
-            "description": "Send a command to a device. Returns the command status.",
+            "description": "Send a command to a device. Returns the command status. Risky commands return awaiting_confirmation: a human must confirm them, you cannot.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "slug": {"type": "string", "description": "Device slug (e.g. living_lamp)"},
-                    "action": {"type": "string", "description": "Action name (e.g. turn_on, set_brightness)"},
-                    "parameters": {"type": "object", "description": "Action parameters", "default": {}},
-                    "command_id": {"type": "string", "description": "Optional: client-generated UUID for idempotency"},
+                    "action": {"type": "string", "description": "turn_on, turn_off or set_brightness"},
+                    "parameters": {"type": "object", "description": "e.g. {\"brightness\": 50}"},
                 },
                 "required": ["slug", "action"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "confirm_command",
-            "description": "Confirm or reject a command that requires human confirmation.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "command_id": {"type": "string", "description": "Command UUID"},
-                    "confirm": {"type": "boolean", "description": "True to approve, False to reject", "default": True},
-                },
-                "required": ["command_id"],
             },
         },
     },
@@ -171,14 +151,14 @@ def build_system_prompt(language: str, devices_block: str) -> str:
             "Ты — голосовой ассистент умного дома Smart Space. "
             "Твоя задача — управлять устройствами через инструменты. "
             "Всегда вызывай инструменты для действий; не придумывай результаты. "
-            "Если устройство требует подтверждения, спроси пользователя и вызови confirm_command. "
+            "Если команда вернула awaiting_confirmation, скажи, что её должен подтвердить человек в приложении; сам подтвердить ты не можешь. "
             "Отвечай кратко на русском.\n\n"
             f"Доступные устройства:\n{devices_block or '(нет)'}"
         )
     return (
         "You are the Smart Space voice assistant. "
         "Control devices via tools; never fabricate results. "
-        "If a command requires confirmation, ask the user and call confirm_command. "
+        "If a command returns awaiting_confirmation, tell the user a human must confirm it in the app; you cannot. "
         "Reply concisely in English.\n\n"
         f"Available devices:\n{devices_block or '(none)'}"
     )
@@ -263,11 +243,12 @@ class OllamaEngine:
                 ok=c.get("ok", False),
                 status=c.get("status", "unknown"),
                 reasons=c.get("reasons", []),
-                error=c.get("error"),
+                error=(c.get("error") if isinstance(c.get("error"), str) else None),
             )
             for c in commands
         ]
-        return AssistantResponseDto(text=text, commands=cmd_dtos, steps=steps)
+        pending = [c["command_id"] for c in commands if c.get("status") == "awaiting_confirmation"]
+        return AssistantResponseDto(text=text, commands=cmd_dtos, steps=steps, pending_confirmation=pending)
 
     async def _devices_block(self) -> str:
         try:
@@ -290,46 +271,56 @@ class OllamaEngine:
 
 
 class AssistantService:
+    """Optional feature: only created when ASSISTANT_ENABLED=true."""
+
     def __init__(
         self,
         device_service: DeviceService,
+        command_service: CommandService,
         config: EngineConfig,
-        llm_client: httpx.AsyncClient,
+        http: httpx.AsyncClient,
     ) -> None:
-        self._device_service = device_service
+        self._devices = device_service
+        self._commands = command_service
         self._config = config
-        self._llm_client = llm_client
-        self._sessions: dict[UUID, OllamaEngine] = {}
+        self._llm = OllamaClient(
+            http,
+            model=config.model,
+            keep_alive=config.keep_alive,
+            temperature=config.temperature,
+            num_ctx=config.num_ctx,
+        )
+        self._sessions: OrderedDict[tuple[str, UUID | None], OllamaEngine] = OrderedDict()
 
-    def _get_or_create_engine(self, actor: Principal, session_id: UUID | None) -> OllamaEngine:
-        sid = session_id or UUID(int=0)
-        if sid not in self._sessions:
-            api = SmartSpaceClient(self._device_service, actor)
-            llm = OllamaClient(
-                self._llm_client,
-                model=self._config.model,
-                keep_alive=self._config.keep_alive,
-                temperature=self._config.temperature,
-                num_ctx=self._config.num_ctx,
+    async def check(self) -> None:
+        """Raises OllamaError when Ollama is down or the model is not pulled."""
+        await self._llm.check()
+
+    def _engine(self, actor: Principal, session_id: UUID | None) -> OllamaEngine:
+        key = (actor.id, session_id)  # sessions are per user: one user never sees another's history
+        engine = self._sessions.get(key)
+        if engine is None:
+            c = self._config
+            engine = OllamaEngine(
+                self._llm,
+                SmartSpaceClient(self._devices, self._commands, actor),
+                language=c.language,
+                ack_wait=c.ack_wait,
+                max_steps=c.max_steps,
+                max_commands_per_turn=c.max_commands_per_turn,
+                history_turns=c.history_turns,
             )
-            self._sessions[sid] = OllamaEngine(
-                llm,
-                api,
-                language=self._config.language,
-                ack_wait=self._config.ack_wait,
-                max_steps=self._config.max_steps,
-                max_commands_per_turn=self._config.max_commands_per_turn,
-                history_turns=self._config.history_turns,
-            )
-        return self._sessions[sid]
+            self._sessions[key] = engine
+        self._sessions.move_to_end(key)
+        while len(self._sessions) > self._config.max_sessions:
+            self._sessions.popitem(last=False)
+        return engine
 
     async def respond(self, actor: Principal, dto: AssistantRequestDto) -> AssistantResponseDto:
         require(actor, Permission.COMMAND_CREATE)
-        engine = self._get_or_create_engine(actor, dto.session_id)
-        return await engine.respond(dto.text)
+        result = await self._engine(actor, dto.session_id).respond(dto.text)
+        result.session_id = dto.session_id
+        return result
 
-    def reset_session(self, session_id: UUID) -> None:
-        self._sessions.pop(session_id, None)
-
-    def reset_all(self) -> None:
-        self._sessions.clear()
+    def reset_session(self, actor: Principal, session_id: UUID | None) -> None:
+        self._sessions.pop((actor.id, session_id), None)

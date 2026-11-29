@@ -1,0 +1,50 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: smartspace
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: smartspace_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U smartspace" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://smartspace:ci_password@localhost:5432/smartspace_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - name: Anonymous Mosquitto for e2e tests
+        run: |
+          sudo apt-get update && sudo apt-get install -y mosquitto
+          printf 'listener 1884 127.0.0.1\nallow_anonymous true\n' > /tmp/mq.conf
+          mosquitto -d -c /tmp/mq.conf
+      - run: pip install -e ".[dev]"
+      - run: lint-imports
+      - run: mypy src assistant_voice
+      - run: pytest -q
+        env:
+          MQTT_TEST_PORT: "1884"
+      - name: Migrations apply on an empty database
+        run: alembic upgrade head
+        env:
+          DATABASE_URL: postgresql+asyncpg://smartspace:ci_password@localhost:5432/smartspace_test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t smart-space:ci .
+      - name: Compose file is valid
+        run: |
+          cp .env.prod.example .env
+          sed -i 's/GENERATE_ME/ci/' .env
+          docker compose -f docker-compose.prod.yml config -q

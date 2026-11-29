@@ -18,6 +18,7 @@ class Permission(StrEnum):
     COMMAND_READ = "command:read"
     COMMAND_CONFIRM = "command:confirm"
     SYSTEM_EMERGENCY = "system:emergency"
+    AUDIT_READ = "audit:read"
 
 _ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.ADMIN: frozenset(Permission),
