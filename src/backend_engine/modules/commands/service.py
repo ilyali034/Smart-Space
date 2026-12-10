@@ -190,12 +190,14 @@ class CommandService:
             await uow.audit.record(actor=actor.id, action="command.reject", target=str(command_id), details={})
             return CommandDto.model_validate(entity)
 
-    async def on_ack(self, actor: Principal, command_id: UUID, ok: bool) -> CommandDto:
+    async def on_ack(self, actor: Principal, command_id: UUID, ok: bool, *, device_id: UUID | None = None) -> CommandDto:
         require(actor, Permission.DEVICE_REPORT)
         async with self._uow() as uow:
             entity = await uow.commands.get_by_command_id(command_id, lock=True)
             if entity is None:
                 raise CommandNotFound(command_id)
+            if device_id is not None and entity.device_id != device_id:
+                raise CommandConflict(command_id)
             if entity.status not in (CommandStatus.APPROVED, CommandStatus.DISPATCHED):
                 raise CommandConflict(command_id)
             transition_status(entity, CommandStatus.ACKNOWLEDGED if ok else CommandStatus.FAILED)
