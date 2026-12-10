@@ -14,6 +14,7 @@ mosquitto_passwd -b /tmp/mosquitto/passwd gateway "$MQTT_GATEWAY_PASSWORD"
 cat > /tmp/mosquitto/acl <<ACL
 user backend
 topic write $P/+/commands
+topic read $SYS/broker/uptime
 
 user gateway
 topic read $P/+/status
@@ -25,7 +26,7 @@ ACL
 # device ID whose topics that credential can access.
 if [ -n "${MQTT_DEVICE_CREDENTIALS:-}" ]; then
   printf '%s' "$MQTT_DEVICE_CREDENTIALS" | tr ',' '\n' > /tmp/mosquitto/device_credentials
-  while IFS=: read -r device_id password; do
+  while IFS=: read -r device_id password || [ -n "${device_id:-}" ]; do
     [ -n "$device_id" ] || continue
     [ -n "$password" ] || { echo "missing password for MQTT device $device_id" >&2; exit 1; }
     printf '%s\n' "$device_id" | grep -Eq '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' || {
