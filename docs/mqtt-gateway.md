@@ -23,13 +23,18 @@ and `retain=false`:
 
 QoS 1 is at-least-once delivery, so gateways must deduplicate by `command_id`.
 Successful broker publication only moves the backend command to `dispatched`;
-it does not mean the device executed it. The gateway must report execution via
-the backend acknowledgement API, which transitions the command to
-`acknowledged` or `failed`.
+it does not mean the device executed it. The gateway reports execution via
+`POST /api/v1/commands/{command_id}/ack` with
+`{"device_id": "<device UUID>", "ok": true|false}`. The backend verifies that
+the reporting device is the command target before transitioning it to
+`acknowledged` or `failed`. The gateway persists received ACKs in a SQLite
+queue on a Docker volume and retries delivery after backend recovery or gateway restart.
 
-Use broker ACLs so the backend can publish only to `.../commands` and each
-gateway can subscribe only to its assigned device topic. Enable `MQTT_TLS=true`
-and use credentials outside local development. The backend currently opens a
+The production broker uses a unique MQTT username/password per physical device
+(the username is the device UUID), with ACLs restricted to that device's topics.
+See [device credential provisioning](mqtt-device-security.md). The simulator's
+broader credential is available only in explicit demo mode. Enable TLS for
+devices connecting over an untrusted network. The backend currently opens a
 broker connection for each approved command; it does not run an MQTT subscriber
 or implement the device gateway.
 
