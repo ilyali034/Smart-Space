@@ -32,9 +32,16 @@ class SQLiteAckStore:
         self._db.commit()
 
     def enqueue(self, ack: PendingAck) -> None:
+        existing = self._db.execute(
+            "SELECT device_id, ok FROM pending_ack WHERE command_id = ?",
+            (str(ack.command_id),),
+        ).fetchone()
+        if existing is not None:
+            if existing != (str(ack.device_id), int(ack.ok)):
+                raise ValueError(f"conflicting ACK identity or result for command {ack.command_id}")
+            return
         self._db.execute(
-            """INSERT INTO pending_ack(command_id, device_id, ok)
-               VALUES (?, ?, ?) ON CONFLICT(command_id) DO NOTHING""",
+            "INSERT INTO pending_ack(command_id, device_id, ok) VALUES (?, ?, ?)",
             (str(ack.command_id), str(ack.device_id), int(ack.ok)),
         )
         self._db.commit()
