@@ -14,7 +14,7 @@ mosquitto_passwd -b /tmp/mosquitto/passwd gateway "$MQTT_GATEWAY_PASSWORD"
 cat > /tmp/mosquitto/acl <<ACL
 user backend
 topic write $P/+/commands
-topic read $SYS/broker/uptime
+topic read \$SYS/broker/uptime
 
 user gateway
 topic read $P/+/status
