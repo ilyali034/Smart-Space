@@ -47,9 +47,12 @@ jobs:
         env:
           MQTT_TEST_PORT: "1884"
       - name: Migrations apply on an empty database
-        run: alembic upgrade head
+        run: |
+          createdb -h 127.0.0.1 -U smartspace smartspace_migrations
+          alembic upgrade head
         env:
-          DATABASE_URL: postgresql+asyncpg://smartspace:ci_password@localhost:5432/smartspace_test
+          PGPASSWORD: ci_password
+          DATABASE_URL: postgresql+asyncpg://smartspace:ci_password@localhost:5432/smartspace_migrations
 
   docker:
     runs-on: ubuntu-latest
