@@ -40,7 +40,7 @@ Consequences: `viewer` cannot read commands; `user` cannot delete devices or tri
 | Command details/status | `/api/v1/commands/{command_id}` | GET | `command_id` — **client UUID**, not `id` | `CommandDto` | command:read | Ready |
 | Confirm command | `/api/v1/commands/{command_id}/confirm` | POST | — | `CommandDto` | command:confirm, admin/user | Ready |
 | Reject command | `/api/v1/commands/{command_id}/reject` | POST | — | `CommandDto` | command:confirm, admin/user | Ready |
-| Emergency stop | `/api/v1/system/emergency-stop` | POST (204) | — | empty | system:emergency (admin) | Ready |
+| Software command lockout | `/api/v1/system/emergency-stop` | POST (204) | — | empty | system:emergency (admin) | Ready — does not stop actions already running on devices |
 | Clear emergency stop | `/api/v1/system/emergency-stop/clear` | POST (204) | — | empty | system:emergency (admin) | Ready |
 | Gateway acknowledgement | `/api/v1/commands/{command_id}/ack` | POST | `{"device_id": UUID, "ok": bool}` | `CommandDto` | device:report | **Do not use in Desktop** — gateway channel |
 
