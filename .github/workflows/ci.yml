@@ -84,10 +84,12 @@ jobs:
           docker compose -f docker-compose.prod.yml exec -T mqtt \
             mosquitto_pub -h 127.0.0.1 -V mqttv5 -u "$DEVICE_ID" -P device-ci-secret \
             -t "smart-space/devices/$DEVICE_ID/status" -q 1 -m '{"online":true}'
-          if docker compose -f docker-compose.prod.yml exec -T mqtt \
+          DENIED_OUTPUT=$(docker compose -f docker-compose.prod.yml exec -T mqtt \
             mosquitto_pub -h 127.0.0.1 -V mqttv5 -u "$DEVICE_ID" -P device-ci-secret \
-            -t "smart-space/devices/$OTHER_ID/status" -q 1 -m '{"online":true}'; then
-            echo "device credential accessed another device's topic" >&2
+            -t "smart-space/devices/$OTHER_ID/status" -q 1 -m '{"online":true}' 2>&1 || true)
+          echo "$DENIED_OUTPUT" | grep -q "Not authorized" || {
+            echo "expected broker to deny access to another device's topic" >&2
+            echo "$DENIED_OUTPUT" >&2
             exit 1
-          fi
+          }
           docker compose -f docker-compose.prod.yml down -v
