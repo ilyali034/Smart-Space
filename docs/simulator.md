@@ -13,7 +13,7 @@ devices)                    └────────── MqttCommandDispatc
 | `commands` | backend → device | — (read only by the device) |
 | `status` (retained, + Last Will) | device → | `PUT /devices/{slug}/availability` |
 | `telemetry` (`readings`) | device → | `PUT /devices/{slug}/state` (triggered on change or once every `GATEWAY_HEARTBEAT_SECONDS`) |
-| `ack` (`command_id`, `ok`) | device → | `POST /commands/{id}/ack`; duplicates are discarded | ## Quick Start
+| `ack` (`command_id`, `device_id`, `ok`) | device → | `POST /commands/{id}/ack`; duplicates are discarded | ## Quick Start
 
 ```bash
 pip install -r requirements.txt            # from the repository root
