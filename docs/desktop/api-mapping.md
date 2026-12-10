@@ -42,7 +42,7 @@ Consequences: `viewer` cannot read commands; `user` cannot delete devices or tri
 | Reject command | `/api/v1/commands/{command_id}/reject` | POST | — | `CommandDto` | command:confirm, admin/user | Ready |
 | Emergency stop | `/api/v1/system/emergency-stop` | POST (204) | — | empty | system:emergency (admin) | Ready |
 | Clear emergency stop | `/api/v1/system/emergency-stop/clear` | POST (204) | — | empty | system:emergency (admin) | Ready |
-| Gateway acknowledgement | `/api/v1/commands/{command_id}/ack` | POST | `{"ok": bool}` | `CommandDto` | device:report | **Do not use in Desktop** — gateway channel |
+| Gateway acknowledgement | `/api/v1/commands/{command_id}/ack` | POST | `{"device_id": UUID, "ok": bool}` | `CommandDto` | device:report | **Do not use in Desktop** — gateway channel |
 
 ### Schemas
 
