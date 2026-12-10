@@ -339,8 +339,9 @@ crash detection through the Last Will. Without a broker or database these tests 
 ## Security notes
 
 - Tokens are random, stored only as hashes, and support expiry and revocation. Never commit `.env` or tokens.
-- The Compose broker is **anonymous** and bound to `127.0.0.1` for development. In production enable broker
-  authentication, ACLs and TLS (`MQTT_TLS=true`).
+- The development broker is anonymous and bound to `127.0.0.1`. The production broker requires authentication:
+  backend and gateway have separate roles, and each physical device has a UUID-scoped credential and ACL.
+  Enable TLS for devices connecting over untrusted networks.
 - Only the `gateway` and `admin` roles can report device state. Do not give device-reporting rights to user tokens.
 - The gateway ignores messages whose payload `device_id` differs from the topic, and devices unknown to the backend.
 - Token lookup hits the database on every request (add a short TTL cache if it becomes a bottleneck).
@@ -397,10 +398,10 @@ whether it is on. The model runs in [Ollama](https://ollama.com) (any model with
 
 - No `room` module: `device.room_id` is a plain UUID without a foreign key.
 - No real-time push (SSE or WebSocket); clients poll.
-- The gateway handles messages sequentially; if the backend is unreachable, a message is dropped after three retries.
+- The gateway still handles MQTT messages sequentially, but ACKs are persisted locally and retried after backend recovery. Status and telemetry do not yet have a durable queue.
 - No telemetry history (only the current state is stored).
 - No automations.
-- All devices share one MQTT password (per-device credentials are the next hardening step).
+- Production physical devices use UUID-scoped MQTT credentials and ACLs; see [device security](docs/mqtt-device-security.md).
 - The desktop client is still a foundation: navigation and settings work, the other pages are placeholders.
 
 ## Documentation index
