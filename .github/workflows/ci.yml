@@ -83,10 +83,10 @@ jobs:
           fi
           docker compose -f docker-compose.prod.yml exec -T mqtt \
             mosquitto_pub -h 127.0.0.1 -u "$DEVICE_ID" -P device-ci-secret \
-            -t "smart-space/devices/$DEVICE_ID/status" -m '{"online":true}'
+            -t "smart-space/devices/$DEVICE_ID/status" -q 1 -m '{"online":true}'
           if docker compose -f docker-compose.prod.yml exec -T mqtt \
             mosquitto_pub -h 127.0.0.1 -u "$DEVICE_ID" -P device-ci-secret \
-            -t "smart-space/devices/$OTHER_ID/status" -m '{"online":true}'; then
+            -t "smart-space/devices/$OTHER_ID/status" -q 1 -m '{"online":true}'; then
             echo "device credential accessed another device's topic" >&2
             exit 1
           fi
