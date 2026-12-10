@@ -7,6 +7,7 @@ from collections.abc import Callable
 import httpx
 import pytest
 
+from device_gateway.ack_store import PendingAck, SQLiteAckStore
 from device_gateway.backend import BackendClient, Outcome
 from device_gateway.handler import GatewayHandler
 
@@ -205,3 +206,27 @@ async def test_network_error_is_unavailable_and_handler_survives(make, fake) -> 
     client = httpx.AsyncClient(transport=httpx.MockTransport(boom), base_url="http://b")
     h = GatewayHandler(BackendClient(client, sleep=nosleep), topic_prefix=PREFIX)
     await h.handle(*msg("status", online=True))  # must not raise
+
+
+
+async def test_ack_is_persisted_and_replayed_after_gateway_restart(fake, tmp_path) -> None:
+    db_path = str(tmp_path / "gateway" / "acks.sqlite3")
+    fake.ack_status = 503
+    async def nosleep(d: float) -> None:
+        fake.sleeps.append(d)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(fake), base_url="http://b")
+    first_store = SQLiteAckStore(db_path)
+    first = GatewayHandler(BackendClient(client, sleep=nosleep), topic_prefix=PREFIX, ack_store=first_store)
+    await first.handle(*msg("ack", command_id=str(CMD), ok=True))
+    assert first_store.pending() == [PendingAck(CMD, DEV, True)]
+    first_store.close()
+
+    # Simulate a process restart: the new handler opens the same durable database.
+    fake.ack_status = 200
+    second_store = SQLiteAckStore(db_path)
+    second = GatewayHandler(BackendClient(client, sleep=nosleep), topic_prefix=PREFIX, ack_store=second_store)
+    assert await second.flush_pending_acks() == 1
+    assert second_store.pending() == []
+    second_store.close()
+    await client.aclose()
