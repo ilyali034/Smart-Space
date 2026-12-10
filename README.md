@@ -220,7 +220,7 @@ Base path: `/api/v1`. Authentication: `Authorization: Bearer <token>`. Errors ar
 | POST | `/commands/{command_id}/confirm` | `command:confirm` | Human confirmation of a risky command |
 | POST | `/commands/{command_id}/reject` | `command:confirm` | Human rejection |
 | POST | `/commands/{command_id}/ack` | `device:report` | Gateway: device acknowledged (`{"device_id": "<UUID>", "ok": true}` (or `false`)) |
-| POST | `/system/emergency-stop` | `system:emergency` | Block all commands |
+| POST | `/system/emergency-stop` | `system:emergency` | Software command lockout only; does not stop actions already running on devices |
 | POST | `/system/emergency-stop/clear` | `system:emergency` | Resume |
 
 ### Roles
@@ -263,6 +263,8 @@ Every command passes the Safety Engine before anything is sent. A refusal is rec
 Supported actions: `turn_on` and `turn_off` (capability `on_off`), and `set_brightness` with
 `{"brightness": 0..100}` (capability `brightness`). Risky commands wait in `awaiting_confirmation` until a human calls
 the confirm endpoint; the confirmation window is limited, and expired confirmations become `expired`.
+
+**Safety limitation:** `/system/emergency-stop` is a backend command lockout, not a certified physical emergency stop. It prevents new commands and cancels pending confirmations, but it cannot interrupt an action already executing on an ESP32. Physical emergency-stop circuits must remain independent and hardware-wired.
 
 Rules of thumb for clients:
 
