@@ -74,5 +74,5 @@ class BackendClient:
     async def report_state(self, slug: str, state: dict[str, Any]) -> Outcome:
         return (await self._call("PUT", f"/devices/{slug}/state", {"state": state}))[0]
 
-    async def ack(self, command_id: UUID, ok: bool) -> Outcome:
-        return (await self._call("POST", f"/commands/{command_id}/ack", {"ok": ok}))[0]
+    async def ack(self, command_id: UUID, device_id: UUID, ok: bool) -> Outcome:
+        return (await self._call("POST", f"/commands/{command_id}/ack", {"device_id": str(device_id), "ok": ok}))[0]
