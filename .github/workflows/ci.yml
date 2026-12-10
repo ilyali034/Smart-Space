@@ -70,7 +70,17 @@ jobs:
           OTHER_ID=22222222-2222-4222-8222-222222222222
           sed -i "s|^MQTT_DEVICE_CREDENTIALS=.*|MQTT_DEVICE_CREDENTIALS=${DEVICE_ID}:device-ci-secret|" .env
           echo "MQTT_SIM_CONTROL=true" >> .env
-          docker compose -f docker-compose.prod.yml up -d --wait mqtt
+          docker compose -f docker-compose.prod.yml up -d mqtt
+          MQTT_CONTAINER=$(docker compose -f docker-compose.prod.yml ps -q mqtt)
+          for attempt in $(seq 1 20); do
+            MQTT_HEALTH=$(docker inspect --format='{{.State.Health.Status}}' "$MQTT_CONTAINER")
+            [ "$MQTT_HEALTH" = "healthy" ] && break
+            sleep 2
+          done
+          if [ "$MQTT_HEALTH" != "healthy" ]; then
+            docker compose -f docker-compose.prod.yml logs --no-color mqtt
+            exit 1
+          fi
           docker compose -f docker-compose.prod.yml exec -T mqtt \
             mosquitto_pub -h 127.0.0.1 -u "$DEVICE_ID" -P device-ci-secret \
             -t "smart-space/devices/$DEVICE_ID/status" -m '{"online":true}'
