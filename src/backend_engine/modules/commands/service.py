@@ -111,15 +111,16 @@ class CommandService:
                 stored = await uow.commands.get_by_command_id(command.command_id, lock=True)
                 if stored is None:
                     return
+                # A fast device may already have ACKed while publish() was returning.
+                if stored.status != CommandStatus.APPROVED:
+                    return
                 transition_status(stored, CommandStatus.DISPATCHED)
                 stored.dispatched_at = datetime.now(timezone.utc)
                 uow.add_event(CommandResolved(command_id=stored.command_id, device_id=stored.device_id, status=CommandStatus.DISPATCHED, action=stored.action, reasons=tuple(stored.decision_reasons)))
         except Exception:
             async with self._uow() as uow:
                 stored = await uow.commands.get_by_command_id(command.command_id, lock=True)
-                if stored is not None:
-                    transition_status(stored, CommandStatus.DISPATCHED)
-                    stored.dispatched_at = datetime.now(timezone.utc)
+                if stored is not None and stored.status in (CommandStatus.APPROVED, CommandStatus.DISPATCHED):
                     transition_status(stored, CommandStatus.FAILED)
                     uow.add_event(CommandResolved(
                         command_id=stored.command_id,
@@ -195,6 +196,8 @@ class CommandService:
             entity = await uow.commands.get_by_command_id(command_id, lock=True)
             if entity is None:
                 raise CommandNotFound(command_id)
+            if entity.status not in (CommandStatus.APPROVED, CommandStatus.DISPATCHED):
+                raise CommandConflict(command_id)
             transition_status(entity, CommandStatus.ACKNOWLEDGED if ok else CommandStatus.FAILED)
             entity.acked_at = datetime.now(timezone.utc)
             uow.add_event(CommandResolved(
