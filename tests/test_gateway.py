@@ -120,12 +120,12 @@ async def test_ack_is_forwarded_once(make, fake) -> None:
     await h.handle(*msg("ack", command_id=str(CMD), ok=True))
     await h.handle(*msg("ack", command_id=str(CMD), ok=True))  # QoS1 duplicate
     acks = [c for c in fake.calls if c[1].endswith("/ack")]
-    assert acks == [("POST", f"/api/v1/commands/{CMD}/ack", {"ok": True})]
+    assert acks == [("POST", f"/api/v1/commands/{CMD}/ack", {"device_id": str(DEV), "ok": True})]
 
 
 async def test_ack_failure_is_forwarded_as_ok_false(make, fake) -> None:
     await make().handle(*msg("ack", command_id=str(CMD), ok=False))
-    assert fake.calls[-1][2] == {"ok": False}
+    assert fake.calls[-1][2] == {"device_id": str(DEV), "ok": False}
 
 
 async def test_ack_conflict_and_unknown_are_final_not_retried(make, fake) -> None:
@@ -192,7 +192,7 @@ async def test_backend_outcomes_mapping() -> None:
 
     assert await resp(204).report_availability("x", True) is Outcome.OK
     assert await resp(404).report_availability("x", True) is Outcome.NOT_FOUND
-    assert await resp(409).ack(CMD, True) is Outcome.CONFLICT
+    assert await resp(409).ack(CMD, DEV, True) is Outcome.CONFLICT
     assert await resp(403).report_state("x", {"a": 1}) is Outcome.REJECTED
     assert await resp(500).report_state("x", {"a": 1}) is Outcome.UNAVAILABLE
 
