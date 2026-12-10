@@ -83,6 +83,9 @@ services:
       MQTT_HOST: mqtt
       MQTT_USERNAME: gateway
       MQTT_PASSWORD: ${MQTT_GATEWAY_PASSWORD}
+      GATEWAY_ACK_STORE_PATH: /var/lib/smart-space/gateway/pending-acks.sqlite3
+    volumes:
+      - gatewaydata:/var/lib/smart-space/gateway
     depends_on:
       backend: { condition: service_healthy }
       mqtt: { condition: service_healthy }
@@ -133,5 +136,6 @@ networks:
 volumes:
   pgdata:
   mqttdata:
+  gatewaydata:
   caddydata:
   ollama:
