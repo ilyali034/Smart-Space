@@ -156,7 +156,7 @@ class GatewayHandler:
         if command_id in self._acked:
             log.info("duplicate ack for %s ignored", command_id)
             return
-        outcome = await self._backend.ack(command_id, ok)
+        outcome = await self._backend.ack(command_id, device_id, ok)
         if outcome is Outcome.UNAVAILABLE:
             log.error("could not deliver ack for %s: backend unavailable", command_id)
             return
@@ -172,7 +172,7 @@ class GatewayHandler:
             return 0
         delivered = 0
         for ack in self._ack_store.pending(limit):
-            outcome = await self._backend.ack(ack.command_id, ack.ok)
+            outcome = await self._backend.ack(ack.command_id, ack.device_id, ack.ok)
             if outcome in (Outcome.OK, Outcome.CONFLICT, Outcome.NOT_FOUND):
                 self._ack_store.delete(ack.command_id)
                 self._remember_ack(ack.command_id)
