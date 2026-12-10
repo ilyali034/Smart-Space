@@ -5,7 +5,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True, slots=True)
 class GatewayConfig:
     api_url: str = "http://localhost:8000"
-    api_token: str = ""  # token with role "gateway"
+    api_token: str = ""
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
     mqtt_username: str | None = None
@@ -13,7 +13,8 @@ class GatewayConfig:
     mqtt_tls: bool = False
     mqtt_keepalive: int = 30
     topic_prefix: str = "smart-space/devices"
-    heartbeat_seconds: float = 10.0  # re-send unchanged state at most this often (keeps last_seen fresh)
+    heartbeat_seconds: float = 10.0
+    ack_store_path: str = "/var/lib/smart-space/gateway/pending-acks.sqlite3"
 
     @classmethod
     def from_env(cls) -> "GatewayConfig":
@@ -31,4 +32,5 @@ class GatewayConfig:
             mqtt_keepalive=int(os.getenv("MQTT_KEEPALIVE", "30")),
             topic_prefix=os.getenv("MQTT_TOPIC_PREFIX", "smart-space/devices").strip("/"),
             heartbeat_seconds=float(os.getenv("GATEWAY_HEARTBEAT_SECONDS", "10")),
+            ack_store_path=os.getenv("GATEWAY_ACK_STORE_PATH", "/var/lib/smart-space/gateway/pending-acks.sqlite3"),
         )
