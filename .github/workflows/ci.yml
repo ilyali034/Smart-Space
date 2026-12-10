@@ -24,9 +24,22 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - name: Anonymous Mosquitto for e2e tests
         run: |
-          sudo apt-get update && sudo apt-get install -y mosquitto
-          printf 'listener 1884 127.0.0.1\nallow_anonymous true\n' > /tmp/mq.conf
-          mosquitto -d -c /tmp/mq.conf
+          printf 'listener 1884 0.0.0.0\nallow_anonymous true\n' > /tmp/mq.conf
+          docker run -d --name ci-mosquitto -p 1884:1884 \
+            -v /tmp/mq.conf:/mosquitto/config/mosquitto.conf:ro eclipse-mosquitto:2
+          python - <<'PY'
+          import socket
+          import time
+
+          for _ in range(30):
+              try:
+                  with socket.create_connection(("127.0.0.1", 1884), timeout=1):
+                      break
+              except OSError:
+                  time.sleep(1)
+          else:
+              raise SystemExit("Mosquitto did not start on 127.0.0.1:1884")
+          PY
       - run: pip install -e ".[dev]"
       - run: lint-imports
       - run: mypy src assistant_voice
