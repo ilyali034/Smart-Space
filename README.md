@@ -219,7 +219,7 @@ Base path: `/api/v1`. Authentication: `Authorization: Bearer <token>`. Errors ar
 | GET | `/commands/{command_id}` | `command:read` | Command status and decision reasons |
 | POST | `/commands/{command_id}/confirm` | `command:confirm` | Human confirmation of a risky command |
 | POST | `/commands/{command_id}/reject` | `command:confirm` | Human rejection |
-| POST | `/commands/{command_id}/ack` | `device:report` | Gateway: device acknowledged (`{"device_id": "...", "ok": true|false}`) |
+| POST | `/commands/{command_id}/ack` | `device:report` | Gateway: device acknowledged (`{"device_id": "<UUID>", "ok": true}` (or `false`)) |
 | POST | `/system/emergency-stop` | `system:emergency` | Block all commands |
 | POST | `/system/emergency-stop/clear` | `system:emergency` | Resume |
 
