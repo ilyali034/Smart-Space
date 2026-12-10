@@ -26,7 +26,8 @@ class CommandStatus(StrEnum):
 TRANSITIONS: dict[CommandStatus, frozenset[CommandStatus]] = {
     CommandStatus.PENDING: frozenset({CommandStatus.APPROVED, CommandStatus.REJECTED, CommandStatus.AWAITING_CONFIRMATION}),
     CommandStatus.AWAITING_CONFIRMATION: frozenset({CommandStatus.APPROVED, CommandStatus.REJECTED, CommandStatus.EXPIRED, CommandStatus.CANCELLED}),
-    CommandStatus.APPROVED: frozenset({CommandStatus.DISPATCHED, CommandStatus.CANCELLED}),
+    # A fast device may ACK after broker publish but before DISPATCHED is committed.
+    CommandStatus.APPROVED: frozenset({CommandStatus.DISPATCHED, CommandStatus.ACKNOWLEDGED, CommandStatus.FAILED, CommandStatus.CANCELLED}),
     CommandStatus.DISPATCHED: frozenset({CommandStatus.ACKNOWLEDGED, CommandStatus.FAILED, CommandStatus.TIMED_OUT}),
 }
 
