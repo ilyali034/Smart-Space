@@ -35,7 +35,8 @@ services:
     environment:
       MQTT_BACKEND_PASSWORD: ${MQTT_BACKEND_PASSWORD:?run deploy/bootstrap.sh}
       MQTT_GATEWAY_PASSWORD: ${MQTT_GATEWAY_PASSWORD:?run deploy/bootstrap.sh}
-      MQTT_DEVICE_PASSWORD: ${MQTT_DEVICE_PASSWORD:?run deploy/bootstrap.sh}
+      MQTT_DEVICE_CREDENTIALS: ${MQTT_DEVICE_CREDENTIALS:-}
+      MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:-}
       MQTT_TOPIC_PREFIX: ${MQTT_TOPIC_PREFIX:-smart-space/devices}
       MQTT_SIM_CONTROL: ${MQTT_SIM_CONTROL:-false}  # true only for simulator demos
     volumes:
@@ -122,8 +123,9 @@ services:
     command: ["python", "-m", "device_simulator"]
     environment:
       MQTT_HOST: mqtt
-      MQTT_USERNAME: device
-      MQTT_PASSWORD: ${MQTT_DEVICE_PASSWORD}
+      MQTT_USERNAME: simulator
+      MQTT_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?run deploy/bootstrap.sh}
+
       SIM_API_URL: http://backend:8000
       SIM_API_TOKEN: ${SIM_API_TOKEN:-}
     depends_on:
