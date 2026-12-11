@@ -8,12 +8,13 @@ from collections.abc import Callable
 from typing import Any
 from uuid import UUID
 
+from device_gateway.ack_store import PendingAck, SQLiteAckStore
 from device_gateway.backend import BackendClient, Outcome
 
 log = logging.getLogger(__name__)
 
 _KINDS = ("status", "telemetry", "ack")
-_NEGATIVE_TTL = 30.0  # seconds to remember "device unknown to backend"
+_NEGATIVE_TTL = 30.0
 _ACK_MEMORY = 2000
 
 
@@ -25,15 +26,17 @@ class GatewayHandler:
         topic_prefix: str,
         heartbeat_seconds: float = 10.0,
         clock: Callable[[], float] = time.monotonic,
+        ack_store: SQLiteAckStore | None = None,
     ) -> None:
         self._backend = backend
         self._prefix = topic_prefix.strip("/")
         self._heartbeat = heartbeat_seconds
         self._clock = clock
+        self._ack_store = ack_store
         self._slugs: dict[UUID, str] = {}
         self._unknown_until: dict[UUID, float] = {}
         self._last_sent: dict[UUID, tuple[dict[str, Any], float]] = {}
-        self._acked: OrderedDict[UUID, None] = OrderedDict()  # QoS1 is at-least-once: dedupe
+        self._acked: OrderedDict[UUID, None] = OrderedDict()
 
     @property
     def subscriptions(self) -> list[str]:
@@ -42,7 +45,7 @@ class GatewayHandler:
     async def handle(self, topic: str, payload: bytes) -> None:
         try:
             await self._handle(topic, payload)
-        except Exception:  # one bad message must never stop the gateway
+        except Exception:
             log.exception("failed to handle message on %s", topic)
 
     async def _handle(self, topic: str, payload: bytes) -> None:
@@ -58,12 +61,10 @@ class GatewayHandler:
         if not isinstance(data, dict):
             log.warning("dropping non-object payload on %s", topic)
             return
-        # The topic decides which device this is; a payload claiming another device is spoofed/buggy.
         claimed = data.get("device_id")
         if claimed is not None and str(claimed).lower() != str(device_id):
             log.warning("dropping message on %s: payload device_id %s differs from topic", topic, claimed)
             return
-
         if kind == "ack":
             await self._on_ack(device_id, data)
             return
@@ -118,7 +119,7 @@ class GatewayHandler:
         if outcome is Outcome.NOT_FOUND:
             await self._forget(device_id)
         if not online:
-            self._last_sent.pop(device_id, None)  # next telemetry after a comeback must go through
+            self._last_sent.pop(device_id, None)
 
     async def _on_telemetry(self, device_id: UUID, slug: str, data: dict[str, Any]) -> None:
         readings = data.get("readings")
@@ -128,7 +129,7 @@ class GatewayHandler:
         now = self._clock()
         last = self._last_sent.get(device_id)
         if last is not None and last[0] == readings and now - last[1] < self._heartbeat:
-            return  # unchanged and recently reported
+            return
         outcome = await self._backend.report_state(slug, readings)
         if outcome is Outcome.OK:
             self._last_sent[device_id] = (readings, now)
@@ -139,23 +140,49 @@ class GatewayHandler:
         raw_cmd, ok = data.get("command_id"), data.get("ok")
         try:
             command_id = UUID(str(raw_cmd))
-        except ValueError:
+        except (ValueError, TypeError):
             log.warning("ack from %s without a valid command_id", device_id)
             return
         if not isinstance(ok, bool):
             log.warning("ack for %s without boolean 'ok'", command_id)
             return
+
+        if self._ack_store is not None:
+            # Persist before making a network request. A process restart can replay it.
+            self._ack_store.enqueue(PendingAck(command_id, device_id, ok))
+            await self.flush_pending_acks()
+            return
+
         if command_id in self._acked:
             log.info("duplicate ack for %s ignored", command_id)
             return
-        outcome = await self._backend.ack(command_id, ok)
+        outcome = await self._backend.ack(command_id, device_id, ok)
         if outcome is Outcome.UNAVAILABLE:
             log.error("could not deliver ack for %s: backend unavailable", command_id)
-            return  # not remembered, so a redelivery can still succeed
+            return
         if outcome is Outcome.CONFLICT:
             log.info("ack for %s ignored by backend (command already final)", command_id)
         elif outcome is Outcome.NOT_FOUND:
             log.warning("ack for unknown command %s", command_id)
+        self._remember_ack(command_id)
+
+    async def flush_pending_acks(self, limit: int = 100) -> int:
+        """Deliver persisted ACKs; retain unresolved ones for a later retry."""
+        if self._ack_store is None:
+            return 0
+        delivered = 0
+        for ack in self._ack_store.pending(limit):
+            outcome = await self._backend.ack(ack.command_id, ack.device_id, ack.ok)
+            if outcome in (Outcome.OK, Outcome.CONFLICT, Outcome.NOT_FOUND):
+                self._ack_store.delete(ack.command_id)
+                self._remember_ack(ack.command_id)
+                delivered += 1
+            else:
+                log.warning("ACK %s remains queued (backend outcome: %s)", ack.command_id, outcome.value)
+                break
+        return delivered
+
+    def _remember_ack(self, command_id: UUID) -> None:
         self._acked[command_id] = None
         while len(self._acked) > _ACK_MEMORY:
             self._acked.popitem(last=False)

@@ -219,8 +219,8 @@ Base path: `/api/v1`. Authentication: `Authorization: Bearer <token>`. Errors ar
 | GET | `/commands/{command_id}` | `command:read` | Command status and decision reasons |
 | POST | `/commands/{command_id}/confirm` | `command:confirm` | Human confirmation of a risky command |
 | POST | `/commands/{command_id}/reject` | `command:confirm` | Human rejection |
-| POST | `/commands/{command_id}/ack` | `device:report` | Gateway: device acknowledged (`{"ok": true}` or `{"ok": false}`) |
-| POST | `/system/emergency-stop` | `system:emergency` | Block all commands |
+| POST | `/commands/{command_id}/ack` | `device:report` | Gateway: device acknowledged (`{"device_id": "<UUID>", "ok": true}` (or `false`)) |
+| POST | `/system/emergency-stop` | `system:emergency` | Software command lockout only; does not stop actions already running on devices |
 | POST | `/system/emergency-stop/clear` | `system:emergency` | Resume |
 
 ### Roles
@@ -263,6 +263,8 @@ Every command passes the Safety Engine before anything is sent. A refusal is rec
 Supported actions: `turn_on` and `turn_off` (capability `on_off`), and `set_brightness` with
 `{"brightness": 0..100}` (capability `brightness`). Risky commands wait in `awaiting_confirmation` until a human calls
 the confirm endpoint; the confirmation window is limited, and expired confirmations become `expired`.
+
+**Safety limitation:** `/system/emergency-stop` is a backend command lockout, not a certified physical emergency stop. It prevents new commands and cancels pending confirmations, but it cannot interrupt an action already executing on an ESP32. Physical emergency-stop circuits must remain independent and hardware-wired.
 
 Rules of thumb for clients:
 
@@ -339,8 +341,9 @@ crash detection through the Last Will. Without a broker or database these tests 
 ## Security notes
 
 - Tokens are random, stored only as hashes, and support expiry and revocation. Never commit `.env` or tokens.
-- The Compose broker is **anonymous** and bound to `127.0.0.1` for development. In production enable broker
-  authentication, ACLs and TLS (`MQTT_TLS=true`).
+- The development broker is anonymous and bound to `127.0.0.1`. The production broker requires authentication:
+  backend and gateway have separate roles, and each physical device has a UUID-scoped credential and ACL.
+  Enable TLS for devices connecting over untrusted networks.
 - Only the `gateway` and `admin` roles can report device state. Do not give device-reporting rights to user tokens.
 - The gateway ignores messages whose payload `device_id` differs from the topic, and devices unknown to the backend.
 - Token lookup hits the database on every request (add a short TTL cache if it becomes a bottleneck).
@@ -397,10 +400,10 @@ whether it is on. The model runs in [Ollama](https://ollama.com) (any model with
 
 - No `room` module: `device.room_id` is a plain UUID without a foreign key.
 - No real-time push (SSE or WebSocket); clients poll.
-- The gateway handles messages sequentially; if the backend is unreachable, a message is dropped after three retries.
+- The gateway still handles MQTT messages sequentially, but ACKs are persisted locally and retried after backend recovery. Status and telemetry do not yet have a durable queue.
 - No telemetry history (only the current state is stored).
 - No automations.
-- All devices share one MQTT password (per-device credentials are the next hardening step).
+- Production physical devices use UUID-scoped MQTT credentials and ACLs; see [device security](docs/mqtt-device-security.md).
 - The desktop client is still a foundation: navigation and settings work, the other pages are placeholders.
 
 ## Documentation index

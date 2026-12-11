@@ -1,4 +1,4 @@
-"""Run:  GATEWAY_API_TOKEN=ss_... python -m device_gateway"""
+"""Run: GATEWAY_API_TOKEN=ss_... python -m device_gateway"""
 
 import asyncio
 import logging
@@ -8,6 +8,7 @@ import ssl
 import aiomqtt
 import httpx
 
+from device_gateway.ack_store import SQLiteAckStore
 from device_gateway.backend import BackendClient
 from device_gateway.config import GatewayConfig
 from device_gateway.handler import GatewayHandler
@@ -41,16 +42,41 @@ async def serve(handler: GatewayHandler, cfg: GatewayConfig, *, identifier: str 
             delay = min(delay * 2, 30.0)
 
 
+async def retry_pending_acks(handler: GatewayHandler, *, interval: float = 5.0) -> None:
+    """Retry persisted ACKs independently from the MQTT receive loop."""
+    while True:
+        try:
+            await handler.flush_pending_acks()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("failed to replay pending device ACKs")
+        await asyncio.sleep(interval)
+
+
 async def run(cfg: GatewayConfig) -> None:
     async with httpx.AsyncClient(
         base_url=cfg.api_url,
         headers={"Authorization": f"Bearer {cfg.api_token}"},
         timeout=httpx.Timeout(5.0, connect=3.0),
     ) as http:
+        store = SQLiteAckStore(cfg.ack_store_path)
         handler = GatewayHandler(
-            BackendClient(http), topic_prefix=cfg.topic_prefix, heartbeat_seconds=cfg.heartbeat_seconds
+            BackendClient(http),
+            topic_prefix=cfg.topic_prefix,
+            heartbeat_seconds=cfg.heartbeat_seconds,
+            ack_store=store,
         )
-        await serve(handler, cfg)
+        retry_task = asyncio.create_task(retry_pending_acks(handler))
+        try:
+            await serve(handler, cfg)
+        finally:
+            retry_task.cancel()
+            try:
+                await retry_task
+            except asyncio.CancelledError:
+                pass
+            store.close()
 
 
 async def _main(cfg: GatewayConfig) -> None:
@@ -60,7 +86,7 @@ async def _main(cfg: GatewayConfig) -> None:
     for sig in (signal.SIGTERM, signal.SIGINT):
         try:
             loop.add_signal_handler(sig, task.cancel)
-        except NotImplementedError:  # Windows
+        except NotImplementedError:
             pass
     try:
         await task

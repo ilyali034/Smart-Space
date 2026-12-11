@@ -30,6 +30,7 @@ def test_invalid_status_transition_is_rejected() -> None:
         (CommandStatus.PENDING, CommandStatus.APPROVED),
         (CommandStatus.AWAITING_CONFIRMATION, CommandStatus.APPROVED),
         (CommandStatus.APPROVED, CommandStatus.DISPATCHED),
+        (CommandStatus.APPROVED, CommandStatus.ACKNOWLEDGED),  # fast device ACK before DISPATCHED commit
         (CommandStatus.DISPATCHED, CommandStatus.ACKNOWLEDGED),
     ],
 )

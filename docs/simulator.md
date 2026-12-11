@@ -13,7 +13,13 @@ devices)                    └────────── MqttCommandDispatc
 | `commands` | backend → device | — (read only by the device) |
 | `status` (retained, + Last Will) | device → | `PUT /devices/{slug}/availability` |
 | `telemetry` (`readings`) | device → | `PUT /devices/{slug}/state` (triggered on change or once every `GATEWAY_HEARTBEAT_SECONDS`) |
-| `ack` (`command_id`, `ok`) | device → | `POST /commands/{id}/ack`; duplicates are discarded | ## Quick Start
+| `ack` (`command_id`, `device_id`, `ok`) | device → | `POST /commands/{id}/ack`; duplicates are discarded |
+
+## Quick Start
+
+For the production Compose broker, set `MQTT_SIM_CONTROL=true` in `.env`
+before starting the simulator profile. This enables a separate simulator-only
+MQTT identity. See [MQTT device security](mqtt-device-security.md).
 
 ```bash
 pip install -r requirements.txt            # from the repository root
@@ -86,5 +92,5 @@ Broker configuration: `MQTT_TEST_HOST` / `MQTT_TEST_PORT`; if no broker is avail
 
 ## Limitations
 
-- The gateway processes messages sequentially; if the backend is unreachable, a message is dropped after 3 attempts (approx. 3.5 seconds), with the event logged.
+- MQTT messages are processed sequentially. Device ACKs are written to a durable SQLite queue before HTTP delivery and replayed after backend recovery or gateway restart; status and telemetry do not yet have a durable queue.
 - TLS and MQTT authorization are not used in the tests (though they are supported via `M...`)

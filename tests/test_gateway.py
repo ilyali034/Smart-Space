@@ -7,6 +7,7 @@ from collections.abc import Callable
 import httpx
 import pytest
 
+from device_gateway.ack_store import PendingAck, SQLiteAckStore
 from device_gateway.backend import BackendClient, Outcome
 from device_gateway.handler import GatewayHandler
 
@@ -119,12 +120,12 @@ async def test_ack_is_forwarded_once(make, fake) -> None:
     await h.handle(*msg("ack", command_id=str(CMD), ok=True))
     await h.handle(*msg("ack", command_id=str(CMD), ok=True))  # QoS1 duplicate
     acks = [c for c in fake.calls if c[1].endswith("/ack")]
-    assert acks == [("POST", f"/api/v1/commands/{CMD}/ack", {"ok": True})]
+    assert acks == [("POST", f"/api/v1/commands/{CMD}/ack", {"device_id": str(DEV), "ok": True})]
 
 
 async def test_ack_failure_is_forwarded_as_ok_false(make, fake) -> None:
     await make().handle(*msg("ack", command_id=str(CMD), ok=False))
-    assert fake.calls[-1][2] == {"ok": False}
+    assert fake.calls[-1][2] == {"device_id": str(DEV), "ok": False}
 
 
 async def test_ack_conflict_and_unknown_are_final_not_retried(make, fake) -> None:
@@ -191,7 +192,7 @@ async def test_backend_outcomes_mapping() -> None:
 
     assert await resp(204).report_availability("x", True) is Outcome.OK
     assert await resp(404).report_availability("x", True) is Outcome.NOT_FOUND
-    assert await resp(409).ack(CMD, True) is Outcome.CONFLICT
+    assert await resp(409).ack(CMD, DEV, True) is Outcome.CONFLICT
     assert await resp(403).report_state("x", {"a": 1}) is Outcome.REJECTED
     assert await resp(500).report_state("x", {"a": 1}) is Outcome.UNAVAILABLE
 
@@ -205,3 +206,27 @@ async def test_network_error_is_unavailable_and_handler_survives(make, fake) -> 
     client = httpx.AsyncClient(transport=httpx.MockTransport(boom), base_url="http://b")
     h = GatewayHandler(BackendClient(client, sleep=nosleep), topic_prefix=PREFIX)
     await h.handle(*msg("status", online=True))  # must not raise
+
+
+
+async def test_ack_is_persisted_and_replayed_after_gateway_restart(fake, tmp_path) -> None:
+    db_path = str(tmp_path / "gateway" / "acks.sqlite3")
+    fake.ack_status = 503
+    async def nosleep(d: float) -> None:
+        fake.sleeps.append(d)
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(fake), base_url="http://b")
+    first_store = SQLiteAckStore(db_path)
+    first = GatewayHandler(BackendClient(client, sleep=nosleep), topic_prefix=PREFIX, ack_store=first_store)
+    await first.handle(*msg("ack", command_id=str(CMD), ok=True))
+    assert first_store.pending() == [PendingAck(CMD, DEV, True)]
+    first_store.close()
+
+    # Simulate a process restart: the new handler opens the same durable database.
+    fake.ack_status = 200
+    second_store = SQLiteAckStore(db_path)
+    second = GatewayHandler(BackendClient(client, sleep=nosleep), topic_prefix=PREFIX, ack_store=second_store)
+    assert await second.flush_pending_acks() == 1
+    assert second_store.pending() == []
+    second_store.close()
+    await client.aclose()

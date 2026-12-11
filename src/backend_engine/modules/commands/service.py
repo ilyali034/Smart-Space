@@ -111,15 +111,16 @@ class CommandService:
                 stored = await uow.commands.get_by_command_id(command.command_id, lock=True)
                 if stored is None:
                     return
+                # A fast device may already have ACKed while publish() was returning.
+                if stored.status != CommandStatus.APPROVED:
+                    return
                 transition_status(stored, CommandStatus.DISPATCHED)
                 stored.dispatched_at = datetime.now(timezone.utc)
                 uow.add_event(CommandResolved(command_id=stored.command_id, device_id=stored.device_id, status=CommandStatus.DISPATCHED, action=stored.action, reasons=tuple(stored.decision_reasons)))
         except Exception:
             async with self._uow() as uow:
                 stored = await uow.commands.get_by_command_id(command.command_id, lock=True)
-                if stored is not None:
-                    transition_status(stored, CommandStatus.DISPATCHED)
-                    stored.dispatched_at = datetime.now(timezone.utc)
+                if stored is not None and stored.status in (CommandStatus.APPROVED, CommandStatus.DISPATCHED):
                     transition_status(stored, CommandStatus.FAILED)
                     uow.add_event(CommandResolved(
                         command_id=stored.command_id,
@@ -189,12 +190,16 @@ class CommandService:
             await uow.audit.record(actor=actor.id, action="command.reject", target=str(command_id), details={})
             return CommandDto.model_validate(entity)
 
-    async def on_ack(self, actor: Principal, command_id: UUID, ok: bool) -> CommandDto:
+    async def on_ack(self, actor: Principal, command_id: UUID, ok: bool, *, device_id: UUID | None = None) -> CommandDto:
         require(actor, Permission.DEVICE_REPORT)
         async with self._uow() as uow:
             entity = await uow.commands.get_by_command_id(command_id, lock=True)
             if entity is None:
                 raise CommandNotFound(command_id)
+            if device_id is not None and entity.device_id != device_id:
+                raise CommandConflict(command_id)
+            if entity.status not in (CommandStatus.APPROVED, CommandStatus.DISPATCHED):
+                raise CommandConflict(command_id)
             transition_status(entity, CommandStatus.ACKNOWLEDGED if ok else CommandStatus.FAILED)
             entity.acked_at = datetime.now(timezone.utc)
             uow.add_event(CommandResolved(

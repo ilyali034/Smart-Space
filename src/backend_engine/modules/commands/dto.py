@@ -18,6 +18,7 @@ class SubmitCommandDto(BaseModel):
 
 class AckCommandDto(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    device_id: UUID
     ok: bool
 
 

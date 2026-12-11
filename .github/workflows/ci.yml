@@ -24,9 +24,22 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - name: Anonymous Mosquitto for e2e tests
         run: |
-          sudo apt-get update && sudo apt-get install -y mosquitto
-          printf 'listener 1884 127.0.0.1\nallow_anonymous true\n' > /tmp/mq.conf
-          mosquitto -d -c /tmp/mq.conf
+          printf 'listener 1884 0.0.0.0\nallow_anonymous true\n' > /tmp/mq.conf
+          docker run -d --name ci-mosquitto -p 1884:1884 \
+            -v /tmp/mq.conf:/mosquitto/config/mosquitto.conf:ro eclipse-mosquitto:2
+          python - <<'PY'
+          import socket
+          import time
+
+          for _ in range(30):
+              try:
+                  with socket.create_connection(("127.0.0.1", 1884), timeout=1):
+                      break
+              except OSError:
+                  time.sleep(1)
+          else:
+              raise SystemExit("Mosquitto did not start on 127.0.0.1:1884")
+          PY
       - run: pip install -e ".[dev]"
       - run: lint-imports
       - run: mypy src assistant_voice
@@ -34,9 +47,12 @@ jobs:
         env:
           MQTT_TEST_PORT: "1884"
       - name: Migrations apply on an empty database
-        run: alembic upgrade head
+        run: |
+          createdb -h 127.0.0.1 -U smartspace smartspace_migrations
+          alembic upgrade head
         env:
-          DATABASE_URL: postgresql+asyncpg://smartspace:ci_password@localhost:5432/smartspace_test
+          PGPASSWORD: ci_password
+          DATABASE_URL: postgresql+asyncpg://smartspace:ci_password@localhost:5432/smartspace_migrations
 
   docker:
     runs-on: ubuntu-latest
@@ -48,3 +64,32 @@ jobs:
           cp .env.prod.example .env
           sed -i 's/GENERATE_ME/ci/' .env
           docker compose -f docker-compose.prod.yml config -q
+      - name: Production Mosquitto starts with isolated device ACLs
+        run: |
+          DEVICE_ID=11111111-1111-4111-8111-111111111111
+          OTHER_ID=22222222-2222-4222-8222-222222222222
+          sed -i "s|^MQTT_DEVICE_CREDENTIALS=.*|MQTT_DEVICE_CREDENTIALS=${DEVICE_ID}:device-ci-secret|" .env
+          echo "MQTT_SIM_CONTROL=true" >> .env
+          docker compose -f docker-compose.prod.yml up -d mqtt
+          MQTT_CONTAINER=$(docker compose -f docker-compose.prod.yml ps -q mqtt)
+          for attempt in $(seq 1 20); do
+            MQTT_HEALTH=$(docker inspect --format='{{.State.Health.Status}}' "$MQTT_CONTAINER")
+            [ "$MQTT_HEALTH" = "healthy" ] && break
+            sleep 2
+          done
+          if [ "$MQTT_HEALTH" != "healthy" ]; then
+            docker compose -f docker-compose.prod.yml logs --no-color mqtt
+            exit 1
+          fi
+          docker compose -f docker-compose.prod.yml exec -T mqtt \
+            mosquitto_pub -h 127.0.0.1 -V mqttv5 -u "$DEVICE_ID" -P device-ci-secret \
+            -t "smart-space/devices/$DEVICE_ID/status" -q 1 -m '{"online":true}'
+          DENIED_OUTPUT=$(docker compose -f docker-compose.prod.yml exec -T mqtt \
+            mosquitto_pub -h 127.0.0.1 -V mqttv5 -u "$DEVICE_ID" -P device-ci-secret \
+            -t "smart-space/devices/$OTHER_ID/status" -q 1 -m '{"online":true}' 2>&1 || true)
+          echo "$DENIED_OUTPUT" | grep -q "Not authorized" || {
+            echo "expected broker to deny access to another device's topic" >&2
+            echo "$DENIED_OUTPUT" >&2
+            exit 1
+          }
+          docker compose -f docker-compose.prod.yml down -v

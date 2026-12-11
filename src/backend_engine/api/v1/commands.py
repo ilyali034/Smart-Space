@@ -72,10 +72,17 @@ async def ack_command(
     actor: Principal = Depends(get_principal),
     service: CommandService = Depends(get_command_service),
 ) -> CommandDto:
-    return await service.on_ack(actor, command_id, dto.ok)
+    return await service.on_ack(actor, command_id, dto.ok, device_id=dto.device_id)
 
 
-@router.post("/system/emergency-stop", status_code=204)
+@router.post(
+    "/system/emergency-stop",
+    status_code=204,
+    description=(
+        "Software command lockout: rejects new commands and cancels pending confirmations. "
+        "It does not physically stop devices or interrupt actions already executing."
+    ),
+)
 async def activate_emergency_stop(
     actor: Principal = Depends(get_principal),
     service: CommandService = Depends(get_command_service),

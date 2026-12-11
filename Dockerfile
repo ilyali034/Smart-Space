@@ -11,7 +11,9 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PYTHONPATH=/app \
     APP_ENV=production
-RUN useradd --system --uid 10001 --create-home app
+RUN useradd --system --uid 10001 --create-home app \
+    && mkdir -p /var/lib/smart-space/gateway \
+    && chown -R app:app /var/lib/smart-space
 WORKDIR /app
 COPY --from=builder /wheels /wheels
 RUN pip install /wheels/*.whl && rm -rf /wheels

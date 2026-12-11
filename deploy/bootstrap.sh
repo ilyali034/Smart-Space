@@ -14,7 +14,7 @@ if [ ! -f .env ]; then
   DB_PASS="$(openssl rand -hex 24)"
   sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${DB_PASS}|" .env
   sed -i "s|^DATABASE_URL=.*|DATABASE_URL=postgresql+asyncpg://smartspace:${DB_PASS}@postgres:5432/smartspace|" .env
-  for var in MQTT_BACKEND_PASSWORD MQTT_GATEWAY_PASSWORD MQTT_DEVICE_PASSWORD; do
+  for var in MQTT_BACKEND_PASSWORD MQTT_GATEWAY_PASSWORD MQTT_SIMULATOR_PASSWORD; do
     sed -i "s|^${var}=GENERATE_ME|${var}=$(openssl rand -hex 24)|" .env
   done
   echo "created .env with generated secrets (keep a backup: losing it means losing database access)"
@@ -25,6 +25,10 @@ set_env() { # set_env KEY VALUE
   if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi
 }
 get_env() { grep "^$1=" .env | head -1 | cut -d= -f2-; }
+
+# Migrate existing installations away from the shared device account.
+if ! grep -q '^MQTT_SIMULATOR_PASSWORD=' .env; then set_env MQTT_SIMULATOR_PASSWORD "$(openssl rand -hex 24)"; fi
+if ! grep -q '^MQTT_DEVICE_CREDENTIALS=' .env; then set_env MQTT_DEVICE_CREDENTIALS ""; fi
 
 echo "==> building and starting database, broker, backend"
 $DC up -d --build postgres mqtt backend caddy
