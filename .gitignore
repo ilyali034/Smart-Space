@@ -266,7 +266,7 @@ tempCodeRunnerFile.py
 
 # PyPI configuration file
 .pypirc
-
+.vscode/
 # Marimo
 marimo/_static/
 marimo/_lsp/
