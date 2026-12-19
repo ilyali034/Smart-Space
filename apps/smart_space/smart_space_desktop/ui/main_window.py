@@ -76,9 +76,10 @@ class MainWindow(QMainWindow):
             return
         self.current_key = key
         self.stack.setCurrentWidget(page)
-        refresh = getattr(page, "refresh", None)
-        if callable(refresh):
-            refresh()
+        if not self.isVisible():
+            refresh = getattr(page, "refresh", None)
+            if callable(refresh):
+                refresh()
         self.sidebar.set_current(key)
         self.topbar.set_title(title_for(key))
         if animate:
