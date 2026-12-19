@@ -96,7 +96,28 @@ apps/                 desktop client
 All commands below run from the repository root. On Windows PowerShell, replace `export NAME=value` with
 `$env:NAME = "value"`.
 
-### 1. Infrastructure and backend
+### 1. Full development stack in Docker
+
+```powershell
+# First copy and edit configuration
+Copy-Item .env.example .env
+
+# PostgreSQL, MQTT, backend, gateway and simulator
+docker compose up -d --build
+
+# Check services and API
+docker compose ps
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
+```
+
+The development stack creates two local API tokens automatically:
+
+- `.dev-tokens/admin.token` — backend and desktop administration
+- `.dev-tokens/gateway.token` — gateway service
+
+Re-running `docker compose up -d` reuses the tokens. For a completely clean database, run `docker compose down -v` before starting again.
+
+### 1a. Infrastructure only for a host-run backend
 
 ```bash
 cp .env.example .env                       # set real passwords

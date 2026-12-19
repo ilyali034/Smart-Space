@@ -19,6 +19,7 @@ COPY --from=builder /wheels /wheels
 RUN pip install /wheels/*.whl && rm -rf /wheels
 COPY alembic.ini ./
 COPY migrations ./migrations
+COPY scripts ./scripts
 COPY device_gateway ./device_gateway
 COPY device_simulator ./device_simulator
 USER app

@@ -1,3 +1,11 @@
+name: smart-space-dev
+
+x-app: &app
+  build: .
+  image: smart-space-dev:${APP_VERSION:-latest}
+  restart: unless-stopped
+  env_file: .env
+
 services:
   postgres:
     image: postgres:16
@@ -19,6 +27,70 @@ services:
     ports:
       - "127.0.0.1:1883:1883"
     restart: unless-stopped
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-smartspace}:${POSTGRES_PASSWORD:-change_me}@postgres:5432/${POSTGRES_DB:-smartspace}
+      MQTT_HOST: mqtt
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  dev-tokens:
+    <<: *app
+    restart: "no"
+    command: ["python", "scripts/create_dev_tokens.py"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-smartspace}:${POSTGRES_PASSWORD:-change_me}@postgres:5432/${POSTGRES_DB:-smartspace}
+    volumes:
+      - ./.dev-tokens:/var/lib/smart-space/dev-tokens
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  backend:
+    <<: *app
+    command: ["uvicorn", "backend_engine.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-smartspace}:${POSTGRES_PASSWORD:-change_me}@postgres:5432/${POSTGRES_DB:-smartspace}
+      MQTT_HOST: mqtt
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      dev-tokens:
+        condition: service_completed_successfully
+      mqtt:
+        condition: service_started
+
+  gateway:
+    <<: *app
+    command: ["python", "-m", "device_gateway"]
+    environment:
+      GATEWAY_API_URL: http://backend:8000
+      GATEWAY_API_TOKEN_FILE: /var/lib/smart-space/dev-tokens/gateway.token
+      GATEWAY_ACK_STORE_PATH: /var/lib/smart-space/dev-tokens/pending-acks.sqlite3
+      MQTT_HOST: mqtt
+    volumes:
+      - ./.dev-tokens:/var/lib/smart-space/dev-tokens
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  simulator:
+    <<: *app
+    command: ["python", "-m", "device_simulator"]
+    environment:
+      SIM_API_URL: http://backend:8000
+      SIM_API_TOKEN_FILE: /var/lib/smart-space/dev-tokens/admin.token
+      MQTT_HOST: mqtt
+    volumes:
+      - ./.dev-tokens:/var/lib/smart-space/dev-tokens
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
   pgdata:
