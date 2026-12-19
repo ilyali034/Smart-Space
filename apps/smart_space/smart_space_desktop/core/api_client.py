@@ -66,6 +66,9 @@ class ApiClient:
     def post(self, path: str, *, json_body: Any = None) -> Any:
         return self.request("POST", path, json_body=json_body)
 
+    def put(self, path: str, *, json_body: Any = None) -> Any:
+        return self.request("PUT", path, json_body=json_body)
+
     def delete(self, path: str) -> Any:
         return self.request("DELETE", path)
 

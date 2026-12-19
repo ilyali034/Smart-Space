@@ -45,7 +45,7 @@ class MainWindow(QMainWindow):
         right.addWidget(self.stack, 1)
         h.addLayout(right, 1)
 
-        self.pages: dict[str, QWidget] = build_placeholder_pages()
+        self.pages: dict[str, QWidget] = build_placeholder_pages(ctx)  # type: ignore[assignment]
         self.pages["settings"] = SettingsPage(ctx)
         for page in self.pages.values():
             self.stack.addWidget(page)

@@ -19,6 +19,8 @@ class AppContext(QObject):
         self._client: ApiClient | None = None
         self.monitor = ConnectionMonitor(lambda: self.store.current, self.client, self)
         self.store.changed.connect(self._on_settings)
+        self.known_commands: dict[str, dict[str, object]] = {}
+        self._command_order: list[str] = []
 
     @property
     def settings(self) -> Settings:
@@ -46,3 +48,14 @@ class AppContext(QObject):
         QThreadPool.globalInstance().waitForDone(2000)
         if self._client is not None:
             self._client.close()
+
+    def remember_command(self, command: dict[str, object]) -> None:
+        command_id = str(command.get("command_id", ""))
+        if not command_id:
+            return
+        if command_id not in self.known_commands:
+            self._command_order.insert(0, command_id)
+        self.known_commands[command_id] = command
+
+    def command_list(self) -> list[dict[str, object]]:
+        return [self.known_commands[cid] for cid in self._command_order if cid in self.known_commands]

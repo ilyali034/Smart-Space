@@ -1,6 +1,8 @@
 from smart_space_desktop.core.settings import Settings
 from smart_space_desktop.ui.main_window import MainWindow
 from smart_space_desktop.ui.pages.settings_page import SettingsPage
+from smart_space_desktop.ui.pages.activity_page import ActivityPage
+from smart_space_desktop.ui.pages.rooms_page import RoomsPage
 
 
 def test_starts_on_dashboard_and_shows_demo_marker(qtbot, demo_ctx):
@@ -80,3 +82,14 @@ def test_leaving_demo_shows_real_status_then_marker_hidden(qtbot, store):
     assert ctx.monitor.info.state is LinkState.UNREACHABLE
     assert "Offline" in w.topbar.chip.text()
     ctx.shutdown()
+
+
+def test_rooms_and_activity_pages_are_implemented(qtbot, demo_ctx):
+    w = MainWindow(demo_ctx)
+    qtbot.addWidget(w)
+
+    assert isinstance(w.pages["rooms"], RoomsPage)
+    assert isinstance(w.pages["activity"], ActivityPage)
+
+    w.navigate("rooms", animate=False)
+    assert w.pages["rooms"].message.text() == ""
