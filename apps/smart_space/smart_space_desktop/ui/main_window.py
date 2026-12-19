@@ -17,6 +17,7 @@ from smart_space_desktop.ui.pages import build_placeholder_pages
 from smart_space_desktop.ui.pages.settings_page import SettingsPage
 from smart_space_desktop.ui.sidebar import Sidebar
 from smart_space_desktop.ui.topbar import Topbar
+from smart_space_desktop.ui.widgets import AuroraRoot
 
 
 class MainWindow(QMainWindow):
@@ -27,8 +28,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1100, 700)
         self.resize(1366, 768)
 
-        root = QWidget()
-        root.setObjectName("Root")
+        root = AuroraRoot()
         root.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # keep initial focus off the first nav button
         self.setCentralWidget(root)
         h = QHBoxLayout(root)
@@ -76,6 +76,9 @@ class MainWindow(QMainWindow):
             return
         self.current_key = key
         self.stack.setCurrentWidget(page)
+        refresh = getattr(page, "refresh", None)
+        if callable(refresh):
+            refresh()
         self.sidebar.set_current(key)
         self.topbar.set_title(title_for(key))
         if animate:

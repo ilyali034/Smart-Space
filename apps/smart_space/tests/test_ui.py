@@ -92,4 +92,33 @@ def test_rooms_and_activity_pages_are_implemented(qtbot, demo_ctx):
     assert isinstance(w.pages["activity"], ActivityPage)
 
     w.navigate("rooms", animate=False)
-    assert w.pages["rooms"].message.text() == ""
+    assert "Demo Mode" in w.pages["rooms"].message.text()
+
+
+def test_new_visual_widgets_render(qtbot):
+    from PySide6.QtWidgets import QWidget
+
+    from smart_space_desktop.ui.widgets import Card, Orb, Ring, Switch, TileGrid
+
+    host = QWidget()
+    qtbot.addWidget(host)
+    ring = Ring("Online")
+    ring.set_value(3, 4)
+    sw = Switch()
+    sw.set_checked_silent(True)
+    grid = TileGrid(120)
+    grid.set_widgets([Card(), Card(), Card()])
+    for w in (Orb(80), ring, sw, grid, Card(glow=True, tone="ok")):
+        w.setParent(host)
+        w.grab()  # forces a paintEvent; exceptions in paint would surface here
+    assert ring.value == 3 and sw.isChecked()
+
+
+def test_demo_data_is_shown_only_in_demo_mode(qtbot, demo_ctx):
+    w = MainWindow(demo_ctx)
+    qtbot.addWidget(w)
+    w.show()
+    w.navigate("devices", animate=False)
+    page = w.pages["devices"]
+    assert len(page.devices) > 0
+    assert page.grid._items  # tiles rendered

@@ -30,3 +30,10 @@ JARVIS theme (QSS), sidebar/topbar, navigation, smooth page transitions, keyboar
 (Ctrl+1…4, Ctrl+, , Ctrl+R), Settings (URL, token in Windows Credential Manager, polling interval, Demo Mode),
 connection status (`/health` + token validation without blocking the UI), centralized API client, and error mapping.
 Module pages are intentional placeholders that identify their data sources (Phase 2+).
+
+## Redesign — "Neural Glass"
+
+Futuristic AI look replacing the table-based UI: animated aurora background, glass cards, a live AI orb
+(color/speed follow connection state), animated ring gauges, neon switches and brightness sliders on device tiles,
+room tiles, an event timeline, a pulsing emergency-stop button. Backend/core code is unchanged.
+Demo Mode now shows clearly labeled sample data (`core/demo_data.py`); real mode never shows it.

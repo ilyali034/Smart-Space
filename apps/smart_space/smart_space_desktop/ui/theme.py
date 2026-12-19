@@ -1,96 +1,143 @@
-"""All colors live here (requirements §4.2)."""
+"""All colors live here. Futuristic 'neural glass' theme: aurora background,
+translucent glass cards, neon accents."""
 
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
 
 class C:
-    BACKGROUND = "#080D16"
-    SIDEBAR = "#0D1420"
-    CARD = "#111D2B"
-    SURFACE = "#172638"
-    ACCENT = "#35C8F4"
-    ACCENT2 = "#668CFF"
-    SUCCESS = "#35D39A"
-    WARNING = "#FFB84D"
-    DANGER = "#FF5F6D"
-    TEXT = "#EAF4FF"
-    TEXT2 = "#91A4B8"
-    BORDER = "#26394C"
+    BACKGROUND = "#05070D"
+    SIDEBAR = "#070B14"
+    CARD = "#0E1626"
+    SURFACE = "#121C2E"
+    ACCENT = "#3DE8FF"      # cyan
+    ACCENT2 = "#8B5CFF"     # violet
+    ACCENT3 = "#FF4FD8"     # magenta
+    SUCCESS = "#3DFFB0"
+    WARNING = "#FFC24D"
+    DANGER = "#FF4D6A"
+    TEXT = "#EAF2FF"
+    TEXT2 = "#7F90AA"
+    BORDER = "#1E2B42"
 
+    TONES = {
+        "ok": SUCCESS,
+        "warn": WARNING,
+        "danger": DANGER,
+        "info": ACCENT,
+        "violet": ACCENT2,
+        "muted": TEXT2,
+    }
+
+
+def tone_color(tone: str) -> str:
+    return C.TONES.get(tone, C.ACCENT)
+
+
+FONT = '"Segoe UI Variable Display", "Segoe UI", "Inter", sans-serif'
 
 QSS = f"""
-* {{ font-family: "Segoe UI", "Inter", sans-serif; font-size: 14px; color: {C.TEXT}; }}
-QMainWindow, QWidget#Root, QWidget#Page {{ background: {C.BACKGROUND}; }}
-QToolTip {{ background: {C.SURFACE}; color: {C.TEXT}; border: 1px solid {C.BORDER}; padding: 4px 8px; }}
+* {{ font-family: {FONT}; font-size: 14px; color: {C.TEXT}; }}
+QMainWindow {{ background: {C.BACKGROUND}; }}
+QWidget#Root {{ background: {C.BACKGROUND}; }}
+QWidget#Page, QWidget#Transparent, QFrame#Card {{ background: transparent; border: none; }}
+QToolTip {{ background: {C.SURFACE}; color: {C.TEXT}; border: 1px solid {C.ACCENT}; padding: 5px 9px; border-radius: 6px; }}
 
-QFrame#Sidebar {{ background: {C.SIDEBAR}; border-right: 1px solid {C.BORDER}; }}
-QLabel#Logo {{ font-size: 15px; font-weight: 700; letter-spacing: 2px; color: {C.TEXT}; }}
+/* ---------- sidebar ---------- */
+QFrame#Sidebar {{ background: rgba(7,11,20,0.78); border: none; border-right: 1px solid rgba(61,232,255,0.10); }}
+QLabel#Logo {{ font-size: 16px; font-weight: 700; letter-spacing: 4px; }}
+QLabel#LogoSub {{ font-size: 10px; letter-spacing: 3px; color: {C.ACCENT}; }}
 QLabel#SideInfo {{ font-size: 11px; color: {C.TEXT2}; }}
-QLabel#SideInfo[demo="true"] {{ color: {C.WARNING}; font-weight: 600; }}
+QLabel#SideInfo[demo="true"] {{ color: {C.WARNING}; font-weight: 700; letter-spacing: 1px; }}
 QPushButton#Nav {{
-    text-align: left; padding: 11px 14px; border: none; border-left: 3px solid transparent;
-    border-radius: 8px; background: transparent; color: {C.TEXT2};
+    text-align: left; padding: 11px 16px; border: 1px solid transparent;
+    border-radius: 12px; background: transparent; color: {C.TEXT2};
 }}
-QPushButton#Nav:hover {{ background: rgba(53,200,244,0.08); color: {C.TEXT}; }}
+QPushButton#Nav:hover {{ background: rgba(255,255,255,0.05); color: {C.TEXT}; }}
 QPushButton#Nav:checked {{
-    background: rgba(53,200,244,0.14); color: {C.TEXT}; font-weight: 600;
-    border-left: 3px solid {C.ACCENT};
+    color: {C.TEXT}; font-weight: 600; border: 1px solid rgba(61,232,255,0.40);
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 rgba(61,232,255,0.20), stop:1 rgba(139,92,255,0.10));
 }}
-QPushButton#Nav:focus {{ border: 1px solid rgba(53,200,244,0.45); }}
+QPushButton#Nav:focus {{ border: 1px solid rgba(61,232,255,0.55); }}
 
-QFrame#Topbar {{ background: transparent; border-bottom: 1px solid {C.BORDER}; }}
-QLabel#Title {{ font-size: 20px; font-weight: 600; }}
+/* ---------- topbar ---------- */
+QFrame#Topbar {{ background: transparent; border: none; }}
+QLabel#Title {{ font-size: 24px; font-weight: 300; letter-spacing: 3px; }}
 QLabel#DemoBadge {{
-    color: {C.WARNING}; border: 1px solid {C.WARNING}; border-radius: 6px;
-    padding: 4px 10px; font-weight: 700; letter-spacing: 1px; font-size: 12px;
-    background: rgba(255,184,77,0.12);
+    color: {C.WARNING}; border: 1px solid rgba(255,194,77,0.7); border-radius: 12px;
+    padding: 4px 12px; font-weight: 700; letter-spacing: 2px; font-size: 11px;
+    background: rgba(255,194,77,0.10);
 }}
-QLabel#Chip {{ border-radius: 12px; padding: 4px 12px; font-size: 12px; border: 1px solid {C.BORDER}; }}
-QLabel#Chip[tone="ok"] {{ color: {C.SUCCESS}; border-color: {C.SUCCESS}; background: rgba(53,211,154,0.10); }}
-QLabel#Chip[tone="warn"] {{ color: {C.WARNING}; border-color: {C.WARNING}; background: rgba(255,184,77,0.10); }}
-QLabel#Chip[tone="danger"] {{ color: {C.DANGER}; border-color: {C.DANGER}; background: rgba(255,95,109,0.10); }}
-QLabel#Chip[tone="info"] {{ color: {C.ACCENT}; border-color: {C.ACCENT}; background: rgba(53,200,244,0.10); }}
-QLabel#Chip[tone="muted"] {{ color: {C.TEXT2}; }}
-QToolButton#TopBtn {{ border: none; padding: 6px 10px; color: {C.TEXT2}; border-radius: 6px; }}
-QToolButton#TopBtn:hover {{ background: rgba(53,200,244,0.10); color: {C.TEXT}; }}
-QToolButton#TopBtn:disabled {{ color: {C.BORDER}; }}
-QLabel#Avatar {{ background: {C.SURFACE}; border-radius: 15px; color: {C.TEXT2}; }}
+QLabel#Chip {{ border-radius: 10px; padding: 4px 13px; font-size: 12px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); }}
+QLabel#Chip[tone="ok"]     {{ border-radius: 10px; color: {C.SUCCESS}; border-color: rgba(61,255,176,0.55); background: rgba(61,255,176,0.08); }}
+QLabel#Chip[tone="warn"]   {{ border-radius: 10px; color: {C.WARNING}; border-color: rgba(255,194,77,0.55); background: rgba(255,194,77,0.08); }}
+QLabel#Chip[tone="danger"] {{ border-radius: 10px; color: {C.DANGER};  border-color: rgba(255,77,106,0.55); background: rgba(255,77,106,0.08); }}
+QLabel#Chip[tone="info"]   {{ border-radius: 10px; color: {C.ACCENT};  border-color: rgba(61,232,255,0.55); background: rgba(61,232,255,0.08); }}
+QLabel#Chip[tone="violet"] {{ border-radius: 10px; color: #B79BFF;     border-color: rgba(139,92,255,0.55); background: rgba(139,92,255,0.10); }}
+QLabel#Chip[tone="muted"]  {{ border-radius: 10px; color: {C.TEXT2}; }}
+QToolButton#TopBtn {{ border: 1px solid rgba(255,255,255,0.10); padding: 6px 14px; color: {C.TEXT2}; border-radius: 12px; background: rgba(255,255,255,0.03); }}
+QToolButton#TopBtn:hover {{ border-color: rgba(61,232,255,0.6); color: {C.TEXT}; background: rgba(61,232,255,0.08); }}
+QToolButton#TopBtn:disabled {{ color: #34415A; border-color: rgba(255,255,255,0.05); }}
+QLabel#Avatar {{ background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 rgba(61,232,255,0.35), stop:1 rgba(139,92,255,0.35)); border-radius: 16px; color: {C.TEXT}; font-weight: 600; }}
 
-QFrame#Card {{ background: {C.CARD}; border: 1px solid {C.BORDER}; border-radius: 14px; }}
-QFrame#Card[glow="true"] {{ border: 1px solid rgba(53,200,244,0.47); }}
-QLabel#CardTitle {{ font-size: 18px; font-weight: 600; }}
+/* ---------- text roles ---------- */
+QLabel {{ background: transparent; }}
+QLabel#CardTitle {{ font-size: 17px; font-weight: 600; }}
+QLabel#Hero {{ font-size: 30px; font-weight: 200; letter-spacing: 4px; }}
+QLabel#Section {{ font-size: 11px; font-weight: 700; letter-spacing: 3px; color: {C.ACCENT}; }}
 QLabel#Muted {{ color: {C.TEXT2}; }}
 QLabel#Small {{ color: {C.TEXT2}; font-size: 12px; }}
+QLabel#Mono {{ color: {C.TEXT2}; font-size: 11px; font-family: "Cascadia Mono", "Consolas", monospace; }}
 QLabel#Error {{ color: {C.DANGER}; font-size: 12px; }}
+QLabel#Big {{ font-size: 15px; font-weight: 600; }}
 
+/* ---------- inputs ---------- */
 QLineEdit {{
-    background: {C.SURFACE}; border: 1px solid {C.BORDER}; border-radius: 8px; padding: 6px 12px; min-height: 24px;
-    selection-background-color: {C.ACCENT}; selection-color: {C.BACKGROUND};
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); border-radius: 14px;
+    padding: 7px 16px; min-height: 24px; selection-background-color: {C.ACCENT}; selection-color: {C.BACKGROUND};
 }}
-QLineEdit:focus {{ border: 1px solid {C.ACCENT}; }}
+QLineEdit:focus {{ border: 1px solid {C.ACCENT}; background: rgba(61,232,255,0.06); }}
 QLineEdit[invalid="true"] {{ border: 1px solid {C.DANGER}; }}
+QLineEdit:disabled {{ color: {C.TEXT2}; }}
+
+/* ---------- buttons ---------- */
 QPushButton#Primary {{
-    background: {C.ACCENT}; color: {C.BACKGROUND}; border: none; border-radius: 8px;
-    padding: 6px 18px; min-height: 24px; font-weight: 600;
+    background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 {C.ACCENT}, stop:1 {C.ACCENT2});
+    color: {C.BACKGROUND}; border: none; border-radius: 14px; padding: 7px 20px; min-height: 24px; font-weight: 700;
 }}
-QPushButton#Primary:hover {{ background: #5AD6F8; }}
-QPushButton#Primary:disabled {{ background: {C.BORDER}; color: {C.TEXT2}; }}
+QPushButton#Primary:hover {{ background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #7DF0FF, stop:1 #A98BFF); }}
+QPushButton#Primary:disabled {{ background: #1B2740; color: {C.TEXT2}; }}
 QPushButton#Secondary {{
-    background: transparent; border: 1px solid {C.BORDER}; border-radius: 8px; padding: 6px 18px; min-height: 24px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.14); border-radius: 14px; padding: 7px 18px; min-height: 24px;
 }}
-QPushButton#Secondary:hover {{ border-color: {C.ACCENT}; }}
-QPushButton#Secondary:disabled {{ color: {C.TEXT2}; }}
+QPushButton#Secondary:hover {{ border-color: {C.ACCENT}; background: rgba(61,232,255,0.08); }}
+QPushButton#Secondary:disabled {{ color: {C.TEXT2}; border-color: rgba(255,255,255,0.06); }}
+QPushButton#Ghost {{ background: transparent; border: none; color: {C.TEXT2}; padding: 4px 10px; border-radius: 10px; }}
+QPushButton#Ghost:hover {{ color: {C.TEXT}; background: rgba(255,255,255,0.06); }}
+QPushButton#Danger {{
+    background: rgba(255,77,106,0.10); border: 1px solid rgba(255,77,106,0.55); color: {C.DANGER};
+    border-radius: 14px; padding: 7px 18px; min-height: 24px; font-weight: 600;
+}}
+QPushButton#Danger:hover {{ background: rgba(255,77,106,0.25); }}
 QPushButton#Seg {{
-    background: {C.SURFACE}; border: 1px solid {C.BORDER}; padding: 5px 16px; min-height: 24px; border-radius: 0;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.10); padding: 5px 16px; min-height: 24px; border-radius: 0;
 }}
-QPushButton#Seg:checked {{ background: rgba(53,200,244,0.20); border-color: {C.ACCENT}; }}
-QCheckBox::indicator {{ width: 18px; height: 18px; border: 1px solid {C.BORDER}; border-radius: 4px; background: {C.SURFACE}; }}
+QPushButton#Seg:checked {{ background: rgba(61,232,255,0.20); border-color: {C.ACCENT}; }}
+QCheckBox::indicator {{ width: 18px; height: 18px; border: 1px solid rgba(255,255,255,0.25); border-radius: 6px; background: rgba(255,255,255,0.05); }}
 QCheckBox::indicator:checked {{ background: {C.ACCENT}; border-color: {C.ACCENT}; }}
+
+/* ---------- sliders / scroll ---------- */
+QSlider::groove:horizontal {{ height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px; }}
+QSlider::sub-page:horizontal {{ background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 {C.ACCENT}, stop:1 {C.ACCENT2}); border-radius: 2px; }}
+QSlider::handle:horizontal {{ width: 16px; height: 16px; margin: -7px 0; border-radius: 8px; background: {C.TEXT}; border: 2px solid {C.ACCENT}; }}
 QScrollArea {{ border: none; background: transparent; }}
-QScrollBar:vertical {{ background: transparent; width: 10px; }}
-QScrollBar::handle:vertical {{ background: {C.BORDER}; border-radius: 5px; min-height: 30px; }}
+QScrollArea > QWidget > QWidget {{ background: transparent; }}
+QScrollBar:vertical {{ background: transparent; width: 8px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: rgba(61,232,255,0.25); border-radius: 4px; min-height: 30px; }}
+QScrollBar::handle:vertical:hover {{ background: rgba(61,232,255,0.5); }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
+QMessageBox {{ background: {C.CARD}; }}
 """
 
 

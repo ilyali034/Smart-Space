@@ -23,9 +23,9 @@ class Topbar(QFrame):
     def __init__(self, ctx: AppContext, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("Topbar")
-        self.setFixedHeight(64)
+        self.setFixedHeight(76)
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(24, 0, 24, 0)
+        lay.setContentsMargins(30, 6, 30, 0)
         lay.setSpacing(10)
 
         self.title = QLabel("Dashboard")
@@ -41,21 +41,21 @@ class Topbar(QFrame):
 
         self.refresh_btn = QToolButton()
         self.refresh_btn.setObjectName("TopBtn")
-        self.refresh_btn.setText("Refresh")
+        self.refresh_btn.setText("⟳  Refresh")
         self.refresh_btn.setToolTip("Refresh (Ctrl+R)")
         self.refresh_btn.clicked.connect(ctx.refresh)
         lay.addWidget(self.refresh_btn)
 
         notif = QToolButton()
         notif.setObjectName("TopBtn")
-        notif.setText("Notifications")
+        notif.setText("🔔")
         notif.setToolTip("No notifications")
         notif.setEnabled(False)
         lay.addWidget(notif)
 
         avatar = QLabel("?")
         avatar.setObjectName("Avatar")
-        avatar.setFixedSize(30, 30)
+        avatar.setFixedSize(32, 32)
         avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
         avatar.setToolTip("Role unknown: the backend does not provide /me")
         lay.addWidget(avatar, 0, Qt.AlignmentFlag.AlignVCenter)

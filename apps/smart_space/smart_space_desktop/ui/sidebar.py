@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from smart_space_desktop import __version__
 from smart_space_desktop.core.context import AppContext
 from smart_space_desktop.core.settings import Settings
 from smart_space_desktop.ui.nav import NAV_ITEMS, SETTINGS_ITEM, NavItem
-from smart_space_desktop.ui.widgets import repolish
+from smart_space_desktop.ui.theme import C
+from smart_space_desktop.ui.widgets import Orb, repolish
+
+_GLYPH = {
+    "dashboard": "◈", "rooms": "⬡", "devices": "◉", "commands": "⌁",
+    "automations": "∞", "activity": "≋", "safety": "⛨", "assistant": "✦", "settings": "⚙",
+}
 
 
 class Sidebar(QFrame):
@@ -16,17 +22,27 @@ class Sidebar(QFrame):
     def __init__(self, ctx: AppContext, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("Sidebar")
-        self.setFixedWidth(232)
+        self.setFixedWidth(248)
         self.buttons: dict[str, QPushButton] = {}
 
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 24, 10, 14)
-        lay.setSpacing(3)
+        lay.setContentsMargins(14, 22, 14, 16)
+        lay.setSpacing(4)
 
+        brand = QHBoxLayout()
+        brand.setContentsMargins(6, 0, 0, 22)
+        orb = Orb(44, C.ACCENT)
+        brand.addWidget(orb)
+        names = QVBoxLayout()
+        names.setSpacing(0)
         logo = QLabel("SMART SPACE")
         logo.setObjectName("Logo")
-        logo.setContentsMargins(10, 0, 0, 18)
-        lay.addWidget(logo)
+        sub = QLabel("NEURAL HOME")
+        sub.setObjectName("LogoSub")
+        names.addWidget(logo)
+        names.addWidget(sub)
+        brand.addLayout(names)
+        lay.addLayout(brand)
 
         for item in NAV_ITEMS:
             lay.addWidget(self._make(item))
@@ -47,7 +63,7 @@ class Sidebar(QFrame):
         ctx.store.changed.connect(self._update_info)
 
     def _make(self, item: NavItem) -> QPushButton:
-        b = QPushButton(item.label)
+        b = QPushButton(f"{_GLYPH.get(item.key, '•')}    {item.label}")
         b.setObjectName("Nav")
         b.setCheckable(True)
         b.setAutoExclusive(True)
