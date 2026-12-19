@@ -6,16 +6,9 @@ from fastapi.responses import JSONResponse
 
 from backend_engine.modules.assistant.types import OllamaError, OllamaErrorKind
 from backend_engine.modules.commands.entity import InvalidStatusTransition
-from backend_engine.modules.commands.exceptions import (
-    CommandConflict,
-    CommandNotFound,
-    HumanConfirmationRequired,
-)
-from backend_engine.modules.devices.exceptions import (
-    DeviceAlreadyExists,
-    DeviceDisabled,
-    DeviceNotFound,
-)
+from backend_engine.modules.commands.exceptions import CommandConflict, CommandNotFound, HumanConfirmationRequired
+from backend_engine.modules.devices.exceptions import DeviceAlreadyExists, DeviceDisabled, DeviceNotFound
+from backend_engine.modules.rooms.exceptions import RoomAlreadyExists, RoomNotFound
 from backend_engine.shared.auth.principal import Forbidden, Unauthenticated
 
 log = logging.getLogger(__name__)
@@ -24,6 +17,8 @@ _STATUS: dict[type[Exception], int] = {
     DeviceNotFound: 404,
     DeviceAlreadyExists: 409,
     DeviceDisabled: 409,
+    RoomNotFound: 404,
+    RoomAlreadyExists: 409,
     Forbidden: 403,
     Unauthenticated: 401,
     CommandConflict: 409,

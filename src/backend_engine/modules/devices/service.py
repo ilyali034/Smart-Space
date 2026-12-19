@@ -3,12 +3,16 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from uuid import UUID
 
+from sqlalchemy import select
+
 from backend_engine.modules.devices.dto import Availability, CreateDeviceDto, DeviceDto
 from backend_engine.modules.devices.entity import DeviceEntity
 from backend_engine.modules.devices.events import DeviceAvailabilityChanged, DeviceStateChanged
 from backend_engine.modules.devices.exceptions import DeviceDisabled, DeviceNotFound
 from backend_engine.modules.devices.uow import DevicesUnitOfWork
 from backend_engine.shared.auth.principal import Permission, Principal, require
+from backend_engine.modules.rooms.entity import RoomEntity
+from backend_engine.modules.rooms.exceptions import RoomNotFound
 
 log = logging.getLogger(__name__)
 
@@ -35,13 +39,17 @@ class DeviceService:
             capabilities=dto.capabilities,
         )
         async with self._uow() as uow:
+            if dto.room_id is not None:
+                room = await uow.session.scalar(select(RoomEntity).where(RoomEntity.id == dto.room_id))
+                if room is None:
+                    raise RoomNotFound(dto.room_id)
             await uow.devices.add(entity) 
             await uow.audit.record(
                 actor=actor.id,
                 action="device.create",
                 target=str(entity.id),
                 correlation_id=correlation_id,
-                details={"slug": dto.slug, "type": dto.type.value},
+                details={"slug": dto.slug, "type": dto.type.value, "room_id": str(dto.room_id) if dto.room_id else None},
             )
             return DeviceDto.model_validate(entity)
 

@@ -229,6 +229,7 @@ Base path: `/api/v1`. Authentication: `Authorization: Bearer <token>`. Errors ar
 | GET | `/features` | none | Which optional modules are on (`{"assistant": bool}`) |
 | GET | `/commands` | `command:read` | List commands (`status`, `device` slug, `limit`, `offset`) |
 | GET | `/audit` | `audit:read` (admin) | Audit log (`action`, `target`, `limit`, `offset`) |
+| GET | `/activities` | `audit:read` (admin) | Activity timeline (`action`, `target`, `kind`, `limit`, `offset`) |
 | POST | `/assistant/respond` | `command:create` | Only when `ASSISTANT_ENABLED=true`: natural-language request, `{"text", "session_id"}` |
 | POST | `/devices` | `device:write` | Register a device (`slug`, `name`, `type`, `capabilities`) |
 | GET | `/devices` | `device:read` | List devices (`room_id`, `type`, `availability`, `limit`, `offset`) |
@@ -243,6 +244,11 @@ Base path: `/api/v1`. Authentication: `Authorization: Bearer <token>`. Errors ar
 | POST | `/commands/{command_id}/ack` | `device:report` | Gateway: device acknowledged (`{"device_id": "<UUID>", "ok": true}` (or `false`)) |
 | POST | `/system/emergency-stop` | `system:emergency` | Software command lockout only; does not stop actions already running on devices |
 | POST | `/system/emergency-stop/clear` | `system:emergency` | Resume |
+| POST | `/rooms` | `room:write` | Create a room (`slug`, `name`) |
+| GET | `/rooms` | `room:read` | List rooms (`limit`, `offset`) |
+| GET | `/rooms/{room_id}` | `room:read` | Get one room |
+| PUT | `/rooms/{room_id}` | `room:write` | Update room name |
+| DELETE | `/rooms/{room_id}` | `room:delete` (admin) | Delete room; devices become unassigned |
 
 ### Roles
 
@@ -419,7 +425,6 @@ whether it is on. The model runs in [Ollama](https://ollama.com) (any model with
 
 ## Known gaps
 
-- No `room` module: `device.room_id` is a plain UUID without a foreign key.
 - No real-time push (SSE or WebSocket); clients poll.
 - The gateway still handles MQTT messages sequentially, but ACKs are persisted locally and retried after backend recovery. Status and telemetry do not yet have a durable queue.
 - No telemetry history (only the current state is stored).

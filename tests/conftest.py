@@ -1,4 +1,6 @@
+import asyncio
 import os
+import sys
 from collections.abc import AsyncIterator
 
 import pytest
@@ -10,6 +12,9 @@ from backend_engine.modules.devices.entity import DeviceEntity  # noqa: F401
 from backend_engine.modules.commands.entity import CommandEntity, SystemStateEntity  # noqa: F401
 from backend_engine.modules.devices.service import DeviceService
 from backend_engine.modules.devices.uow import DevicesUnitOfWork
+from backend_engine.modules.rooms.entity import RoomEntity  # noqa: F401
+from backend_engine.modules.rooms.service import RoomService
+from backend_engine.modules.rooms.uow import RoomsUnitOfWork
 from backend_engine.shared.auth.principal import Principal, Role
 from backend_engine.shared.auth.tokens import ApiTokenEntity  # noqa: F401
 from backend_engine.shared.config import Settings
@@ -42,7 +47,7 @@ async def engine(settings: Settings) -> AsyncIterator[AsyncEngine]:
         await conn.run_sync(Base.metadata.create_all)
     yield eng
     async with eng.begin() as conn:
-        await conn.execute(text("TRUNCATE command, system_state, device, audit_log, api_token"))
+        await conn.execute(text("TRUNCATE command, system_state, device, room, audit_log, api_token"))
     await eng.dispose()
 
 
@@ -76,6 +81,11 @@ def service(db: async_sessionmaker[AsyncSession], bus: RecordingBus) -> DeviceSe
 
 
 @pytest.fixture
+def room_service(db: async_sessionmaker[AsyncSession], bus: RecordingBus) -> RoomService:
+    return RoomService(lambda: RoomsUnitOfWork(db, bus))
+
+
+@pytest.fixture
 def admin() -> Principal:
     return Principal(id="admin-1", role=Role.ADMIN)
 
@@ -88,3 +98,7 @@ def viewer() -> Principal:
 @pytest.fixture
 def gateway() -> Principal:
     return Principal(id="gw-1", role=Role.GATEWAY)
+
+
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())

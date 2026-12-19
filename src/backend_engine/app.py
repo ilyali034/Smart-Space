@@ -18,6 +18,8 @@ from backend_engine.modules.commands.service import CommandService
 from backend_engine.modules.commands.uow import CommandsUnitOfWork
 from backend_engine.modules.devices.service import DeviceService
 from backend_engine.modules.devices.uow import DevicesUnitOfWork
+from backend_engine.modules.rooms.service import RoomService
+from backend_engine.modules.rooms.uow import RoomsUnitOfWork
 from backend_engine.shared.auth.tokens import TokenVerifier
 from backend_engine.shared.config import Settings
 from backend_engine.shared.events.bus import EventBus
@@ -48,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.token_verifier = TokenVerifier(session_factory)
         app.state.audit_service = AuditService(session_factory)
         app.state.device_service = DeviceService(lambda: DevicesUnitOfWork(session_factory, bus))
+        app.state.room_service = RoomService(lambda: RoomsUnitOfWork(session_factory, bus))
         app.state.command_dispatcher = MqttCommandDispatcher(
             hostname=cfg.mqtt_host,
             port=cfg.mqtt_port,
