@@ -17,8 +17,6 @@ class SimConfig:
     topic_prefix: str = "smart-space/devices"
     interval: float = 3.0
     fleets: tuple[str, ...] = ("living_room",)
-    # Registers the devices in the backend and uses the ids it assigns. Needs a token
-    # with device:read + device:write (role user or admin).
     api_url: str | None = None
     api_token: str | None = None
     fixed_ids: dict[str, UUID] = field(default_factory=dict)  # SIM_DEVICE_IDS='{"slug":"uuid"}'
@@ -30,6 +28,13 @@ class SimConfig:
     @classmethod
     def from_env(cls) -> "SimConfig":
         raw_ids = json.loads(os.getenv("SIM_DEVICE_IDS", "{}") or "{}")
+        api_token = os.getenv("SIM_API_TOKEN") or None
+        token_file = os.getenv("SIM_API_TOKEN_FILE", "")
+        if token_file:
+            try:
+                api_token = open(token_file, "r", encoding="utf-8").read().strip() or None
+            except OSError as exc:
+                raise RuntimeError(f"cannot read SIM_API_TOKEN_FILE={token_file}: {exc}") from exc
         return cls(
             mqtt_host=os.getenv("MQTT_HOST", "localhost"),
             mqtt_port=int(os.getenv("MQTT_PORT", "1883")),
@@ -40,7 +45,7 @@ class SimConfig:
             interval=float(os.getenv("SIM_INTERVAL", "3.0")),
             fleets=tuple(x.strip() for x in os.getenv("SIM_FLEET", "living_room").split(",") if x.strip()),
             api_url=(os.getenv("SIM_API_URL") or "").rstrip("/") or None,
-            api_token=os.getenv("SIM_API_TOKEN") or None,
+            api_token=api_token,
             fixed_ids={k: UUID(v) for k, v in raw_ids.items()},
         )
 

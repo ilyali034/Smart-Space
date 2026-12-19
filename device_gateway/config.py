@@ -19,6 +19,12 @@ class GatewayConfig:
     @classmethod
     def from_env(cls) -> "GatewayConfig":
         token = os.getenv("GATEWAY_API_TOKEN", "")
+        token_file = os.getenv("GATEWAY_API_TOKEN_FILE", "")
+        if token_file:
+            try:
+                token = open(token_file, "r", encoding="utf-8").read().strip()
+            except OSError as exc:
+                raise RuntimeError(f"cannot read GATEWAY_API_TOKEN_FILE={token_file}: {exc}") from exc
         if not token:
             raise RuntimeError("GATEWAY_API_TOKEN is not set (create one: scripts/create_token.py --role gateway)")
         return cls(
