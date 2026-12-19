@@ -22,23 +22,23 @@ async def ensure_token(name: str, role: str, filename: str) -> str:
     try:
         factory = create_session_factory(engine)
         async with factory() as session:
-            if existing_raw:
-                row = await session.scalar(
-                    select(ApiTokenEntity).where(ApiTokenEntity.token_hash == hash_token(existing_raw))
-                )
-                if (
-                    row is not None
-                    and row.role == role
-                    and row.revoked_at is None
-                    and (row.expires_at is None or row.expires_at > datetime.now(timezone.utc))
-                ):
-                    return existing_raw
-
-            raw, token_hash = generate_token()
             async with session.begin():
+                if existing_raw:
+                    row = await session.scalar(
+                        select(ApiTokenEntity).where(ApiTokenEntity.token_hash == hash_token(existing_raw))
+                    )
+                    if (
+                        row is not None
+                        and row.role == role
+                        and row.revoked_at is None
+                        and (row.expires_at is None or row.expires_at > datetime.now(timezone.utc))
+                    ):
+                        return existing_raw
+
+                raw, token_hash = generate_token()
                 session.add(ApiTokenEntity(name=name, token_hash=token_hash, role=role))
-            path.write_text(raw, encoding="utf-8")
-            return raw
+                path.write_text(raw, encoding="utf-8")
+                return raw
     finally:
         await engine.dispose()
 
