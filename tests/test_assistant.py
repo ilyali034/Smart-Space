@@ -7,10 +7,10 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from backend_engine.app import create_app
-from backend_engine.modules.assistant.service import OllamaEngine, SmartSpaceClient, ToolExecutor
-from backend_engine.modules.assistant.types import ChatMessage, ToolCall
-from backend_engine.shared.config import Settings
+from backend_engine_python.app import create_app
+from backend_engine_python.modules.assistant.service import OllamaEngine, SmartSpaceClient, ToolExecutor
+from backend_engine_python.modules.assistant.types import ChatMessage, ToolCall
+from backend_engine_python.shared.config import Settings
 from tests.test_api import _token, auth
 
 
@@ -106,13 +106,13 @@ async def test_history_is_kept_and_trimmed() -> None:
 async def test_smart_space_client_uses_ai_source_and_never_self_confirms(
     db: Any, settings: Settings
 ) -> None:
-    from backend_engine.modules.commands.dispatcher import CommandDispatcher
-    from backend_engine.modules.commands.service import CommandService
-    from backend_engine.modules.commands.uow import CommandsUnitOfWork
-    from backend_engine.modules.devices.service import DeviceService
-    from backend_engine.modules.devices.uow import DevicesUnitOfWork
-    from backend_engine.shared.auth.principal import Principal, Role
-    from backend_engine.shared.events.bus import EventBus
+    from backend_engine_python.modules.commands.dispatcher import CommandDispatcher
+    from backend_engine_python.modules.commands.service import CommandService
+    from backend_engine_python.modules.commands.uow import CommandsUnitOfWork
+    from backend_engine_python.modules.devices.service import DeviceService
+    from backend_engine_python.modules.devices.uow import DevicesUnitOfWork
+    from backend_engine_python.shared.auth.principal import Principal, Role
+    from backend_engine_python.shared.events.bus import EventBus
 
     class Sink:
         async def dispatch(self, command: Any) -> None:

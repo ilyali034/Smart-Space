@@ -6,10 +6,10 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from backend_engine.app import create_app
-from backend_engine.shared.auth.principal import Role
-from backend_engine.shared.auth.tokens import ApiTokenEntity, generate_token
-from backend_engine.shared.config import Settings
+from backend_engine_python.app import create_app
+from backend_engine_python.shared.auth.principal import Role
+from backend_engine_python.shared.auth.tokens import ApiTokenEntity, generate_token
+from backend_engine_python.shared.config import Settings
 
 pytestmark = pytest.mark.usefixtures("db")
 

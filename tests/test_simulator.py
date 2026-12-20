@@ -2,7 +2,7 @@
 
 import pytest
 
-from backend_engine.modules.safety.actions import ACTIONS
+from backend_engine_python.modules.safety.actions import ACTIONS
 from device_simulator.config import SimConfig, fallback_id
 from device_simulator.control import build_message, parse_pairs
 from device_simulator.devices import FLEETS, ClimateSensor, SmartLight, SmartSwitch, build_fleet

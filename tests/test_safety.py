@@ -1,9 +1,9 @@
 import pytest
 
-from backend_engine.modules.safety.evaluate import Verdict
-from backend_engine.modules.safety.policy import DEFAULT_RULES
-from backend_engine.modules.safety.evaluate import evaluate
-from backend_engine.modules.safety.types import CommandRequest, CommandSource, SafetyContext
+from backend_engine_python.modules.safety.evaluate import Verdict
+from backend_engine_python.modules.safety.policy import DEFAULT_RULES
+from backend_engine_python.modules.safety.evaluate import evaluate
+from backend_engine_python.modules.safety.types import CommandRequest, CommandSource, SafetyContext
 
 
 def ctx(**changes: object) -> SafetyContext:

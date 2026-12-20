@@ -1,7 +1,7 @@
 import asyncio
 
-from backend_engine.shared.events.base import Event
-from backend_engine.shared.events.bus import EventBus
+from backend_engine_python.shared.events.base import Event
+from backend_engine_python.shared.events.bus import EventBus
 
 
 class Ping(Event):

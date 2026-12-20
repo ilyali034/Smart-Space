@@ -6,9 +6,9 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from backend_engine.shared.auth.tokens import ApiTokenEntity, generate_token, hash_token
-from backend_engine.shared.config import Settings
-from backend_engine.shared.storage.database import create_engine, create_session_factory
+from backend_engine_python.shared.auth.tokens import ApiTokenEntity, generate_token, hash_token
+from backend_engine_python.shared.config import Settings
+from backend_engine_python.shared.storage.database import create_engine, create_session_factory
 
 
 TOKEN_DIR = Path("/var/lib/smart-space/dev-tokens")

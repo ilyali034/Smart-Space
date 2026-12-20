@@ -1,11 +1,11 @@
 import pytest
 
-from backend_engine.modules.audit.service import ActivityDto, AuditService
-from backend_engine.modules.devices.dto import CreateDeviceDto, DeviceType
-from backend_engine.modules.devices.service import DeviceService
-from backend_engine.modules.rooms.dto import CreateRoomDto
-from backend_engine.modules.rooms.service import RoomService
-from backend_engine.shared.auth.principal import Forbidden, Principal
+from backend_engine_python.modules.audit.service import ActivityDto, AuditService
+from backend_engine_python.modules.devices.dto import CreateDeviceDto, DeviceType
+from backend_engine_python.modules.devices.service import DeviceService
+from backend_engine_python.modules.rooms.dto import CreateRoomDto
+from backend_engine_python.modules.rooms.service import RoomService
+from backend_engine_python.shared.auth.principal import Forbidden, Principal
 
 pytestmark = pytest.mark.usefixtures("db")
 

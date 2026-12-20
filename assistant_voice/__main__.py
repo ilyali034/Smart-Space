@@ -103,7 +103,7 @@ async def _pyttsx3_speaker() -> Speaker:
 
 
 async def run(cfg: VoiceConfig) -> None:
-    from backend_engine.modules.assistant.voice import VoiceRecognizer  # needs vosk + sounddevice
+    from backend_engine_python.modules.assistant.voice import VoiceRecognizer  # needs vosk + sounddevice
 
     listener = VoiceRecognizer(cfg.model_path)
     speak = await _pyttsx3_speaker()

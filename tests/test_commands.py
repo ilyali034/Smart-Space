@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from backend_engine.modules.commands.entity import (
+from backend_engine_python.modules.commands.entity import (
     CommandEntity,
     CommandStatus,
     InvalidStatusTransition,

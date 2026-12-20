@@ -8,18 +8,18 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from backend_engine.modules.assistant.config import EngineConfig
-from backend_engine.modules.assistant.dto import AssistantRequestDto
-from backend_engine.modules.assistant.ollama import OllamaClient
-from backend_engine.modules.assistant.service import AssistantService
-from backend_engine.modules.assistant.types import OllamaError, OllamaErrorKind
-from backend_engine.modules.commands.service import CommandService
-from backend_engine.modules.commands.uow import CommandsUnitOfWork
-from backend_engine.modules.devices.dto import Availability, CreateDeviceDto, DeviceType
-from backend_engine.modules.devices.service import DeviceService
-from backend_engine.modules.devices.uow import DevicesUnitOfWork
-from backend_engine.shared.auth.principal import Principal, Role
-from backend_engine.shared.events.bus import EventBus
+from backend_engine_python.modules.assistant.config import EngineConfig
+from backend_engine_python.modules.assistant.dto import AssistantRequestDto
+from backend_engine_python.modules.assistant.ollama import OllamaClient
+from backend_engine_python.modules.assistant.service import AssistantService
+from backend_engine_python.modules.assistant.types import OllamaError, OllamaErrorKind
+from backend_engine_python.modules.commands.service import CommandService
+from backend_engine_python.modules.commands.uow import CommandsUnitOfWork
+from backend_engine_python.modules.devices.dto import Availability, CreateDeviceDto, DeviceType
+from backend_engine_python.modules.devices.service import DeviceService
+from backend_engine_python.modules.devices.uow import DevicesUnitOfWork
+from backend_engine_python.shared.auth.principal import Principal, Role
+from backend_engine_python.shared.events.bus import EventBus
 
 
 def ndjson(*chunks: dict[str, Any]) -> bytes:

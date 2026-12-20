@@ -7,20 +7,20 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from backend_engine.modules.audit.entity import AuditLogEntity  # noqa: F401
-from backend_engine.modules.devices.entity import DeviceEntity  # noqa: F401
-from backend_engine.modules.commands.entity import CommandEntity, SystemStateEntity  # noqa: F401
-from backend_engine.modules.devices.service import DeviceService
-from backend_engine.modules.devices.uow import DevicesUnitOfWork
-from backend_engine.modules.rooms.entity import RoomEntity  # noqa: F401
-from backend_engine.modules.rooms.service import RoomService
-from backend_engine.modules.rooms.uow import RoomsUnitOfWork
-from backend_engine.shared.auth.principal import Principal, Role
-from backend_engine.shared.auth.tokens import ApiTokenEntity  # noqa: F401
-from backend_engine.shared.config import Settings
-from backend_engine.shared.events.base import Event
-from backend_engine.shared.events.bus import EventBus
-from backend_engine.shared.storage.database import Base, create_engine, create_session_factory
+from backend_engine_python.modules.audit.entity import AuditLogEntity  # noqa: F401
+from backend_engine_python.modules.devices.entity import DeviceEntity  # noqa: F401
+from backend_engine_python.modules.commands.entity import CommandEntity, SystemStateEntity  # noqa: F401
+from backend_engine_python.modules.devices.service import DeviceService
+from backend_engine_python.modules.devices.uow import DevicesUnitOfWork
+from backend_engine_python.modules.rooms.entity import RoomEntity  # noqa: F401
+from backend_engine_python.modules.rooms.service import RoomService
+from backend_engine_python.modules.rooms.uow import RoomsUnitOfWork
+from backend_engine_python.shared.auth.principal import Principal, Role
+from backend_engine_python.shared.auth.tokens import ApiTokenEntity  # noqa: F401
+from backend_engine_python.shared.config import Settings
+from backend_engine_python.shared.events.base import Event
+from backend_engine_python.shared.events.bus import EventBus
+from backend_engine_python.shared.storage.database import Base, create_engine, create_session_factory
 
 TEST_DB_URL = os.getenv("TEST_DATABASE_URL")
 

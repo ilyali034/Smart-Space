@@ -7,10 +7,10 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from backend_engine.app import create_app
-from backend_engine.modules.commands.entity import CommandStatus
-from backend_engine.shared.auth.principal import Principal, Role
-from backend_engine.shared.config import Settings
+from backend_engine_python.app import create_app
+from backend_engine_python.modules.commands.entity import CommandStatus
+from backend_engine_python.shared.auth.principal import Principal, Role
+from backend_engine_python.shared.config import Settings
 from tests.test_api import _token, auth
 
 pytestmark = pytest.mark.usefixtures("db")
@@ -79,7 +79,7 @@ async def test_audit_log_is_admin_only(client: httpx.AsyncClient, db: async_sess
 
 
 async def test_maintenance_expires_confirmations_and_times_out_dispatched(app: FastAPI) -> None:
-    from backend_engine.modules.commands.maintenance import run_maintenance  # noqa: F401  (import check)
+    from backend_engine_python.modules.commands.maintenance import run_maintenance  # noqa: F401  (import check)
 
     service = app.state.command_service
     assert await service.expire_confirmations() == 0
@@ -90,7 +90,7 @@ async def test_maintenance_expires_confirmations_and_times_out_dispatched(app: F
 async def test_maintenance_loop_survives_a_failing_sweep() -> None:
     import asyncio
 
-    from backend_engine.modules.commands.maintenance import run_maintenance
+    from backend_engine_python.modules.commands.maintenance import run_maintenance
 
     calls = 0
 

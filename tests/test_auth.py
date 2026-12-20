@@ -1,7 +1,7 @@
 import pytest
 
-from backend_engine.shared.auth.principal import Forbidden, Permission, Principal, Role, require
-from backend_engine.shared.auth.tokens import generate_token, hash_token
+from backend_engine_python.shared.auth.principal import Forbidden, Permission, Principal, Role, require
+from backend_engine_python.shared.auth.tokens import generate_token, hash_token
 
 
 def test_viewer_cannot_write() -> None:

@@ -5,17 +5,17 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from backend_engine.modules.audit.entity import AuditLogEntity
-from backend_engine.modules.devices.dto import Availability, CreateDeviceDto, DeviceDto, DeviceType
-from backend_engine.modules.devices.events import DeviceAvailabilityChanged, DeviceStateChanged
-from backend_engine.modules.devices.exceptions import (
+from backend_engine_python.modules.audit.entity import AuditLogEntity
+from backend_engine_python.modules.devices.dto import Availability, CreateDeviceDto, DeviceDto, DeviceType
+from backend_engine_python.modules.devices.events import DeviceAvailabilityChanged, DeviceStateChanged
+from backend_engine_python.modules.devices.exceptions import (
     DeviceAlreadyExists,
     DeviceDisabled,
     DeviceNotFound,
 )
-from backend_engine.modules.devices.service import DeviceService
-from backend_engine.modules.devices.uow import DevicesUnitOfWork
-from backend_engine.shared.auth.principal import Forbidden, Principal
+from backend_engine_python.modules.devices.service import DeviceService
+from backend_engine_python.modules.devices.uow import DevicesUnitOfWork
+from backend_engine_python.shared.auth.principal import Forbidden, Principal
 from tests.conftest import BrokenBus, RecordingBus
 
 pytestmark = pytest.mark.usefixtures("db")
@@ -164,7 +164,7 @@ async def test_report_state_disabled_device(
 ) -> None:
     dto = await service.create(admin, light())
     async with db() as s, s.begin():
-        from backend_engine.modules.devices.entity import DeviceEntity
+        from backend_engine_python.modules.devices.entity import DeviceEntity
 
         (await s.get(DeviceEntity, dto.id)).enabled = False  # type: ignore[union-attr]
     with pytest.raises(DeviceDisabled):

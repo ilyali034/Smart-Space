@@ -3,9 +3,9 @@ from uuid import uuid4
 
 import pytest
 
-from backend_engine.modules.commands.dispatcher import MqttCommandDispatcher
-from backend_engine.modules.commands.entity import CommandEntity
-from backend_engine.shared.config import Settings
+from backend_engine_python.modules.commands.dispatcher import MqttCommandDispatcher
+from backend_engine_python.modules.commands.entity import CommandEntity
+from backend_engine_python.shared.config import Settings
 
 
 def test_settings_load_mqtt_environment(monkeypatch: pytest.MonkeyPatch) -> None:
