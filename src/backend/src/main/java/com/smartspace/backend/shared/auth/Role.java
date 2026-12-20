@@ -1,4 +1,4 @@
-package backend.src.main.java.com.smartspace.backend.shared;
+package com.smartspace.backend.shared.auth;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Arrays;

@@ -1,4 +1,4 @@
-package backend.src.main.java.com.smartspace.backend.shared;
+package com.smartspace.backend.shared;
 
 import java.util.Arrays;
 import java.util.List;
