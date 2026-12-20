@@ -1,5 +1,7 @@
 package com.smartspace.backend.entities;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Map;
 import java.util.Set;
 
@@ -21,10 +23,12 @@ public enum CommandStatus {
         this.value = value;
     }
 
+    @JsonValue
     public String getValue() {
         return value;
     }
 
+    @JsonCreator
     public static CommandStatus fromValue(String value) {
         for (CommandStatus status : values()) {
             if (status.value.equals(value)) {

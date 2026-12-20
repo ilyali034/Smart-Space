@@ -55,6 +55,11 @@ public interface CommandRepository extends JpaRepository<CommandEntity, UUID> {
             CommandStatus status,
             OffsetDateTime dispatchedBefore);
 
+    List<CommandEntity> findByStatusOrderByCreatedAtAsc(CommandStatus status, Pageable pageable);
+
+    List<CommandEntity> findByStatusAndUpdatedAtBeforeOrderByUpdatedAtAsc(
+            CommandStatus status, OffsetDateTime updatedBefore, Pageable pageable);
+
     /** Claims pending confirmations without waiting for rows claimed by another worker. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CommandEntity c where c.status = :status order by c.createdAt asc")
