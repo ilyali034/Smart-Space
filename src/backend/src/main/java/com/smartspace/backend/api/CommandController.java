@@ -53,6 +53,11 @@ public class CommandController {
         return commands.reject(actor, commandId);
     }
 
+    @PostMapping("/commands/{commandId}/cancel")
+    public CommandDtos.Response cancel(@AuthenticationPrincipal Principal actor, @PathVariable UUID commandId) {
+        return commands.cancel(actor, commandId);
+    }
+
     @PostMapping("/commands/{commandId}/ack")
     public CommandDtos.Response acknowledge(@AuthenticationPrincipal Principal actor, @PathVariable UUID commandId,
             @Valid @RequestBody CommandDtos.AckRequest request) { return commands.acknowledge(actor, commandId, request); }

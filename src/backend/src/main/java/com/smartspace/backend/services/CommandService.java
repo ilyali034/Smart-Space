@@ -147,6 +147,15 @@ public class CommandService {
     }
 
     @Transactional
+    public CommandDtos.Response cancel(Principal actor, UUID commandId) {
+        actor.require(Permission.COMMAND_CONFIRM);
+        CommandEntity command = getLocked(commandId);
+        command.transitionStatus(CommandStatus.CANCELLED);
+        audit.record(actor.id(), "command.cancel", commandId.toString(), null, Map.of());
+        return toResponse(command);
+    }
+
+    @Transactional
     public CommandDtos.Response acknowledge(Principal actor, UUID commandId, CommandDtos.AckRequest request) {
         actor.require(Permission.DEVICE_REPORT);
         CommandEntity command = getLocked(commandId);
@@ -203,29 +212,34 @@ public class CommandService {
     }
 
     private void dispatchAfterCommit(UUID commandId) {
-        CommandEntity snapshot = transactions.execute(status -> commands.findByCommandId(commandId).orElse(null));
-        if (snapshot == null || snapshot.getStatus() != CommandStatus.APPROVED) return;
-        try {
-            dispatcher.dispatch(snapshot);
-            transactions.execute(status -> {
-                CommandEntity command = commands.findByCommandIdForUpdate(commandId).orElse(null);
-                if (command != null && command.getStatus() == CommandStatus.APPROVED) {
+        transactions.execute(status -> {
+            // Serialize dispatch with emergency-stop activation by holding the global-state row lock
+            // through publish and status persistence. A stop that wins the lock fences this command.
+            SystemStateEntity systemState = globalState();
+            CommandEntity command = commands.findByCommandIdForUpdate(commandId).orElse(null);
+            if (command == null || command.getStatus() != CommandStatus.APPROVED) return null;
+            if (Boolean.TRUE.equals(systemState.getEmergencyStop())) {
+                command.transitionStatus(CommandStatus.CANCELLED);
+                audit.record("system", "command.cancelled_emergency_stop", commandId.toString(), command.getCorrelationId(),
+                        Map.of("action", command.getAction()));
+                return null;
+            }
+            try {
+                dispatcher.dispatch(command);
+                // ACK handlers wait on the command lock; once committed, they observe DISPATCHED.
+                if (command.getStatus() == CommandStatus.APPROVED) {
                     command.transitionStatus(CommandStatus.DISPATCHED);
                     command.setDispatchedAt(OffsetDateTime.now());
                 }
-                return null;
-            });
-        } catch (Exception ex) {
-            transactions.execute(status -> {
-                CommandEntity command = commands.findByCommandIdForUpdate(commandId).orElse(null);
-                if (command != null && (command.getStatus() == CommandStatus.APPROVED || command.getStatus() == CommandStatus.DISPATCHED)) {
+            } catch (Exception ex) {
+                if (command.getStatus() == CommandStatus.APPROVED || command.getStatus() == CommandStatus.DISPATCHED) {
                     command.transitionStatus(CommandStatus.FAILED);
                     audit.record("system", "command.dispatch_failed", commandId.toString(), null,
                             Map.of("action", command.getAction()));
                 }
-                return null;
-            });
-        }
+            }
+            return null;
+        });
     }
 
     private CommandEntity getLocked(UUID id) {
