@@ -4,6 +4,19 @@ on:
   pull_request:
 
 jobs:
+  java-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: src/backend/pom.xml
+      - name: Run Java backend tests
+        run: chmod +x src/backend/mvnw && ./src/backend/mvnw -B -f src/backend/pom.xml clean verify
+
   test:
     runs-on: ubuntu-latest
     services:
@@ -59,11 +72,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t smart-space:ci .
+      - name: Build Java backend image
+        run: docker build -f Dockerfile.java -t smart-space-java:ci .
       - name: Compose file is valid
         run: |
           cp .env.prod.example .env
           sed -i 's/GENERATE_ME/ci/' .env
           docker compose -f docker-compose.prod.yml config -q
+          docker compose -f docker-compose.java.yml config -q
       - name: Production Mosquitto starts with isolated device ACLs
         run: |
           DEVICE_ID=11111111-1111-4111-8111-111111111111

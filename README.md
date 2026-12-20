@@ -135,6 +135,20 @@ uvicorn backend_engine.app:create_app --factory
 
 Interactive API docs: <http://localhost:8000/docs> (authorize with `Authorization: Bearer <token>`).
 
+### 1b. Java backend stack
+
+The Spring Boot backend can run alongside the existing PostgreSQL, MQTT broker, token bootstrap, gateway, and simulator:
+
+```powershell
+Copy-Item .env.example .env
+docker compose -f docker-compose.java.yml up -d --build
+docker compose -f docker-compose.java.yml ps
+Invoke-RestMethod http://127.0.0.1:8080/api/v1/health
+```
+
+This stack continues to use Alembic as the shared schema owner; Flyway is intentionally disabled to avoid applying a
+second migration history to the same database. The Java API listens on port 8080; the gateway and simulator connect to it.
+
 ### 2. API tokens
 
 The API has no login endpoint. Tokens are created with a script; the raw token is printed **once** and only its

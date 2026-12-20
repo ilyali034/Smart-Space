@@ -1,0 +1,128 @@
+# Java API with the existing PostgreSQL schema, token bootstrap, MQTT broker,
+# gateway, and simulator. Run with: docker compose -f docker-compose.java.yml up --build
+name: smart-space-java
+
+x-python-app: &python-app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: smart-space-python-tools:${APP_VERSION:-latest}
+  env_file: .env
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16
+    env_file: .env
+    volumes:
+      - java-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    volumes:
+      - ./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - java-mqttdata:/mosquitto/data
+    ports:
+      - "127.0.0.1:1883:1883"
+    restart: unless-stopped
+
+  migrate:
+    <<: *python-app
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-smartspace}:${POSTGRES_PASSWORD:-change_me}@postgres:5432/${POSTGRES_DB:-smartspace}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  dev-tokens:
+    <<: *python-app
+    restart: "no"
+    command: ["python", "scripts/create_dev_tokens.py"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-smartspace}:${POSTGRES_PASSWORD:-change_me}@postgres:5432/${POSTGRES_DB:-smartspace}
+    volumes:
+      - ./.dev-tokens:/var/lib/smart-space/dev-tokens
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.java
+    image: smart-space-java:${APP_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-smartspace}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-smartspace}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      MQTT_HOST: mqtt
+      MQTT_PORT: 1883
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      MQTT_TOPIC_PREFIX: ${MQTT_TOPIC_PREFIX:-smart-space/devices}
+      MQTT_TLS: "false"
+      ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-false}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      COMMAND_RATE_LIMIT: ${COMMAND_RATE_LIMIT:-100}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      dev-tokens:
+        condition: service_completed_successfully
+      mqtt:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 15s
+      timeout: 4s
+      start_period: 30s
+      retries: 3
+
+  gateway:
+    <<: *python-app
+    command: ["python", "-m", "device_gateway"]
+    environment:
+      GATEWAY_API_URL: http://backend:8080
+      GATEWAY_API_TOKEN_FILE: /var/lib/smart-space/dev-tokens/gateway.token
+      GATEWAY_ACK_STORE_PATH: /var/lib/smart-space/dev-tokens/pending-acks.sqlite3
+      MQTT_HOST: mqtt
+    volumes:
+      - ./.dev-tokens:/var/lib/smart-space/dev-tokens
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  simulator:
+    <<: *python-app
+    command: ["python", "-m", "device_simulator"]
+    environment:
+      SIM_API_URL: http://backend:8080
+      SIM_API_TOKEN_FILE: /var/lib/smart-space/dev-tokens/admin.token
+      MQTT_HOST: mqtt
+    volumes:
+      - ./.dev-tokens:/var/lib/smart-space/dev-tokens
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["assistant"]
+    restart: unless-stopped
+    volumes:
+      - java-ollama:/root/.ollama
+
+volumes:
+  java-pgdata:
+  java-mqttdata:
+  java-ollama:
